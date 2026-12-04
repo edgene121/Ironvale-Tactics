@@ -25,4 +25,4 @@ godot --headless --path . --script tests/run_tests.gd
 
 Stage 1: one map, movement with terrain costs, melee and ranged attacks, and a simple enemy AI.
 
-The game and its tests have not been run in Godot yet.
+Tests pass and the game starts headlessly in Godot 4.7.2. It has not been play-tested in a window yet.
