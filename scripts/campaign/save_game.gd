@@ -1,0 +1,294 @@
+extends RefCounted
+## Reads and writes save files. A save holds the company and, when one was in
+## progress, the battle. Loading checks everything against the current data, so
+## a damaged or outdated file is refused with a reason instead of breaking the game.
+
+const Battle := preload("res://scripts/battle.gd")
+const Campaign := preload("res://scripts/campaign/campaign.gd")
+const Character := preload("res://scripts/character.gd")
+const GameData := preload("res://scripts/data/game_data.gd")
+const Inventory := preload("res://scripts/inventory.gd")
+const MissionDef := preload("res://scripts/data/mission_def.gd")
+const Reader := preload("res://scripts/data/data_reader.gd")
+const Unit := preload("res://scripts/unit.gd")
+
+const VERSION := 1
+const AUTOSAVE := "auto"
+const MANUAL_SLOTS: Array[String] = ["1", "2", "3"]
+const DEFAULT_DIRECTORY := "user://saves"
+const TEAMS: Array[String] = ["player", "enemy"]
+
+
+## The result of loading. `campaign` is null when `errors` is not empty.
+class Loaded:
+	var campaign: Campaign
+	## Null when the save was made between battles.
+	var battle: Battle
+	var saved_at := 0
+	var errors: Array[String] = []
+
+
+var data: GameData
+var directory: String
+
+
+func _init(game_data: GameData, save_directory := DEFAULT_DIRECTORY) -> void:
+	data = game_data
+	directory = save_directory
+
+
+func path_for(slot: String) -> String:
+	return directory.path_join("slot_%s.json" % slot)
+
+
+func exists(slot: String) -> bool:
+	return FileAccess.file_exists(path_for(slot))
+
+
+## Battles can only be saved while the player is in command of an undecided one.
+static func can_save(battle: Battle) -> bool:
+	return battle == null or (battle.active_team == Unit.Team.PLAYER and not battle.is_over())
+
+
+func write(slot: String, campaign: Campaign, battle: Battle = null) -> Error:
+	if not can_save(battle):
+		return ERR_UNAVAILABLE
+	var made := DirAccess.make_dir_recursive_absolute(directory)
+	if made != OK:
+		return made
+	# Written beside the target and moved into place, so a failure part-way
+	# leaves any earlier save intact.
+	var draft := path_for(slot) + ".tmp"
+	var file := FileAccess.open(draft, FileAccess.WRITE)
+	if file == null:
+		return FileAccess.get_open_error()
+	file.store_string(JSON.stringify(encode(campaign, battle), "\t"))
+	var failed := file.get_error()
+	file.close()
+	if failed != OK:
+		return failed
+	return DirAccess.rename_absolute(draft, path_for(slot))
+
+
+func read(slot: String) -> Loaded:
+	var problems: Array[String] = []
+	var source: Variant = GameData.read_json(path_for(slot), problems)
+	if not problems.is_empty():
+		var failure := Loaded.new()
+		failure.errors = problems
+		return failure
+	return decode(source)
+
+
+## The most recently written slot, or "" when there are no saves.
+func latest_slot() -> String:
+	var newest := ""
+	var newest_time := -1
+	for slot: String in [AUTOSAVE] + MANUAL_SLOTS:
+		if not exists(slot):
+			continue
+		var loaded := read(slot)
+		if loaded.errors.is_empty() and loaded.saved_at > newest_time:
+			newest = slot
+			newest_time = loaded.saved_at
+	return newest
+
+
+func erase(slot: String) -> void:
+	if exists(slot):
+		DirAccess.remove_absolute(path_for(slot))
+
+
+static func encode(campaign: Campaign, battle: Battle = null) -> Dictionary:
+	var roster: Array = []
+	for member in campaign.roster:
+		roster.append(_encode_character(member))
+	var result := {
+		"version": VERSION,
+		"saved_at": int(Time.get_unix_time_from_system() * 1000.0),
+		"campaign": {
+			"progress": campaign.progress,
+			"gold": campaign.gold,
+			"inventory": _encode_inventory(campaign.inventory),
+			"roster": roster,
+		},
+	}
+	if battle != null:
+		var units: Array = []
+		for unit in battle.units:
+			units.append(_encode_unit(unit))
+		result["battle"] = {
+			"mission": battle.mission_id,
+			"turn": battle.turn,
+			"inventory": _encode_inventory(battle.inventory),
+			"units": units,
+		}
+	return result
+
+
+func decode(source: Variant) -> Loaded:
+	var result := Loaded.new()
+	var reader := Reader.new(source, "save", result.errors)
+	if reader.integer("version") != VERSION:
+		result.errors.append("save: made by an incompatible version of the game")
+		return result
+	result.saved_at = reader.integer("saved_at")
+	var campaign := _decode_campaign(reader.child("campaign") as Reader)
+	if not result.errors.is_empty():
+		return result
+	if reader.has("battle"):
+		result.battle = _decode_battle(reader.child("battle") as Reader, campaign)
+	reader.finish()
+	if result.errors.is_empty():
+		result.campaign = campaign
+	else:
+		result.battle = null
+	return result
+
+
+static func _encode_character(character: Character) -> Dictionary:
+	var worn := {}
+	for slot: String in character.equipment:
+		worn[slot] = character.equipment[slot].id
+	return {
+		"name": character.name,
+		"class": character.class_def.id,
+		"level": character.level,
+		"xp": character.xp,
+		"equipment": worn,
+	}
+
+
+static func _encode_inventory(inventory: Inventory) -> Dictionary:
+	var result := {}
+	for item in inventory.items():
+		result[item.id] = inventory.count(item)
+	return result
+
+
+static func _encode_unit(unit: Unit) -> Dictionary:
+	var conditions: Array = []
+	for condition in unit.conditions:
+		conditions.append({"status": condition.status.id, "turns": condition.turns, "fresh": condition.fresh})
+	var result := {
+		"character": _encode_character(unit.character),
+		"team": TEAMS[unit.team],
+		"at": [unit.cell.x, unit.cell.y],
+		"hp": unit.hp,
+		"sp": unit.sp,
+		"conditions": conditions,
+		"acted": unit.has_acted,
+		"behavior": unit.behavior,
+		"alerted": unit.alerted,
+		"leader": unit.is_leader,
+	}
+	if unit.has_moved:
+		result["moved_from"] = [unit.move_origin.x, unit.move_origin.y]
+	return result
+
+
+func _decode_campaign(reader: Reader) -> Campaign:
+	var campaign := Campaign.new(data)
+	campaign.progress = _bounded(reader, "progress", 0, data.mission_order.size())
+	campaign.gold = _bounded(reader, "gold", 0, 1_000_000_000)
+	campaign.inventory = Inventory.new(MissionDef.read_stock(reader, "inventory", data.items))
+	campaign.roster.clear()
+	var names := {}
+	for entry: Reader in reader.children("roster"):
+		var member := _decode_character(entry)
+		entry.finish()
+		if member == null:
+			continue
+		if names.has(member.name):
+			entry.error("two heroes are called '%s'" % member.name)
+		names[member.name] = true
+		campaign.roster.append(member)
+	if campaign.roster.is_empty():
+		reader.error("the company is empty")
+	reader.finish()
+	return campaign
+
+
+## Null when the entry is too broken to build a character from.
+func _decode_character(reader: Reader) -> Character:
+	var errors_before := reader.error_count()
+	var character := MissionDef.read_identity(reader, data.classes)
+	character.xp = _bounded(reader, "xp", 0, Character.XP_PER_LEVEL - 1)
+	if character.level > Character.MAX_LEVEL:
+		reader.error("'level' is above the maximum")
+	if character.class_def != null:
+		character.equipment = character.class_def.read_equipment(reader.child("equipment") as Reader, data.items)
+		if not character.equipment.has("weapon"):
+			reader.error("'%s' has no weapon" % character.name)
+	return character if reader.error_count() == errors_before else null
+
+
+func _decode_battle(reader: Reader, campaign: Campaign) -> Battle:
+	var mission := campaign.current_mission()
+	if mission == null or reader.text("mission") != mission.id:
+		reader.error("the battle does not match the campaign's progress")
+		return null
+	var battle := Campaign.build_battle(data, mission, [] as Array[Character])
+	battle.units.clear()
+	battle.turn = _bounded(reader, "turn", 1, 1_000_000)
+	battle.waves.assign(battle.waves.filter(
+		func(wave: Battle.Wave) -> bool: return wave.turn > battle.turn
+	))
+	battle.inventory = Inventory.new(MissionDef.read_stock(reader, "inventory", data.items))
+	var heroes: Array[String] = []
+	for entry: Reader in reader.children("units"):
+		var unit := _decode_unit(entry, battle)
+		if unit == null:
+			continue
+		battle.units.append(unit)
+		if unit.team == Unit.Team.PLAYER:
+			heroes.append(unit.name)
+	# Rewards are handed back to the company by position.
+	var expected: Array[String] = []
+	for i in mini(campaign.roster.size(), mission.deployment.size()):
+		expected.append(campaign.roster[i].name)
+	if heroes != expected:
+		reader.error("the heroes in the battle are not the company's")
+	reader.finish()
+	return battle
+
+
+## Null when the entry is broken. Reads in the order units were saved.
+func _decode_unit(reader: Reader, battle: Battle) -> Unit:
+	var errors_before := reader.error_count()
+	var identity := reader.child("character") as Reader
+	var character := _decode_character(identity)
+	identity.finish()
+	if character == null:
+		return null
+	var team := TEAMS.find(reader.choice("team", TEAMS)) as Unit.Team
+	var unit := Unit.new(character, maxi(team, 0) as Unit.Team, reader.cell("at"))
+	for entry: Reader in reader.children("conditions"):
+		var status_id := entry.choice("status", data.statuses.keys())
+		var turns := _bounded(entry, "turns", 1, 1000)
+		var fresh := entry.boolean("fresh")
+		entry.finish()
+		if data.statuses.has(status_id):
+			unit.conditions.append(Unit.Condition.new(data.statuses[status_id], turns, fresh))
+	unit.hp = _bounded(reader, "hp", 0, unit.max_hp)
+	unit.sp = _bounded(reader, "sp", 0, unit.max_sp)
+	unit.has_acted = reader.boolean("acted")
+	unit.behavior = reader.choice("behavior", MissionDef.BEHAVIORS)
+	unit.alerted = reader.boolean("alerted")
+	unit.is_leader = reader.boolean("leader")
+	if reader.has("moved_from"):
+		unit.has_moved = true
+		unit.move_origin = reader.cell("moved_from")
+	reader.finish()
+	if not battle.grid.is_passable(unit.cell, unit.move_type):
+		reader.error("%s stands where nobody can" % unit.name)
+	elif unit.is_alive() and battle.unit_at(unit.cell) != null:
+		reader.error("two units stand at %s" % unit.cell)
+	return unit if reader.error_count() == errors_before else null
+
+
+static func _bounded(reader: Reader, key: String, low: int, high: int) -> int:
+	var value := reader.integer(key)
+	if value < low or value > high:
+		reader.error("'%s' must be between %d and %d, not %d" % [key, low, high, value])
+	return clampi(value, low, high)

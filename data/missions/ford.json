@@ -1,0 +1,26 @@
+{
+	"name": "The Ford at Elm Hollow",
+	"briefing": "Raiders have taken the crossing and are bleeding the village dry. Drive them off. Forest and hills give cover to whoever stands in them.",
+	"map": [
+		"..........",
+		"..ff...h..",
+		"..f..#.hh.",
+		".....#....",
+		"..h..#..f.",
+		"..hh...ff.",
+		".........."
+	],
+	"deployment": [[0, 2], [0, 3], [0, 4], [1, 3], [1, 2], [1, 4]],
+	"enemies": [
+		{"class": "raider", "at": [9, 1]},
+		{"class": "raider", "at": [8, 3]},
+		{"class": "raider", "at": [9, 5]},
+		{"class": "marksman", "at": [9, 3], "behavior": "guard"}
+	],
+	"objective": {"type": "rout"},
+	"reward": {
+		"gold": 180,
+		"items": {"potion": 1, "vigour_charm": 1},
+		"recruits": [{"name": "Dessa", "class": "cleric", "level": 3}]
+	}
+}

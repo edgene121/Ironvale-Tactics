@@ -1,73 +1,66 @@
 extends SceneTree
 ## Run with: godot --headless --path . --script tests/run_tests.gd
+##
+## Runs every `test_*` method of every tests/test_*.gd file. A test fails when a
+## check fails, when it makes no checks, or when the engine reports an error
+## while it runs (a script error would otherwise only abort the test silently).
 
-const Battle := preload("res://scripts/battle.gd")
-const Grid := preload("res://scripts/battle_grid.gd")
-const Unit := preload("res://scripts/unit.gd")
-const EnemyAI := preload("res://scripts/enemy_ai.gd")
-
-const STATS := {"hp": 10, "attack": 6, "defense": 2, "movement": 3, "range": 1}
-
-var failures := 0
+const DIRECTORY := "res://tests"
 
 
-func _init() -> void:
-	test_walls_block_movement()
-	test_forest_costs_more()
-	test_attack_and_defeat()
-	test_turn_order()
-	test_ai_closes_in()
-	print("All tests passed" if failures == 0 else "%d check(s) failed" % failures)
-	quit(1 if failures > 0 else 0)
+class ErrorCounter extends Logger:
+	var count := 0
+
+	func _log_error(
+		_function: String, _file: String, _line: int, _code: String, _rationale: String,
+		_editor_notify: bool, error_type: int, _backtraces: Array[ScriptBacktrace]
+	) -> void:
+		if error_type != ERROR_TYPE_WARNING:
+			count += 1
 
 
-func check(condition: bool, label: String) -> void:
-	if not condition:
-		failures += 1
-		printerr("FAIL: " + label)
+func _initialize() -> void:
+	_run()
 
 
-func duel(rows: PackedStringArray, enemy_cell: Vector2i) -> Battle:
-	var battle := Battle.new(Grid.new(rows))
-	battle.add_unit(Unit.new("Hero", Unit.Team.PLAYER, Vector2i.ZERO, STATS))
-	battle.add_unit(Unit.new("Foe", Unit.Team.ENEMY, enemy_cell, STATS))
-	return battle
-
-
-func test_walls_block_movement() -> void:
-	var grid := Grid.new(PackedStringArray([".#."]))
-	check(not grid.search(Vector2i.ZERO, 10).has(Vector2i(2, 0)), "wall blocks the route")
-
-
-func test_forest_costs_more() -> void:
-	var grid := Grid.new(PackedStringArray([".f."]))
-	check(not grid.search(Vector2i.ZERO, 2).has(Vector2i(2, 0)), "budget 2 stops in forest")
-	var found := grid.search(Vector2i.ZERO, 3)
-	check(grid.path_to(found, Vector2i(2, 0)).size() == 3, "path includes both ends")
-
-
-func test_attack_and_defeat() -> void:
-	var battle := duel(PackedStringArray([".."]), Vector2i(1, 0))
-	var hero := battle.units[0]
-	var foe := battle.units[1]
-	check(battle.attack(hero, foe), "adjacent attack succeeds")
-	check(foe.hp == 6, "damage is attack minus defense")
-	check(not battle.attack(hero, foe), "a unit acts once per turn")
-	foe.take_damage(100)
-	check(battle.winner() == Unit.Team.PLAYER, "player wins when enemies fall")
-
-
-func test_turn_order() -> void:
-	var battle := duel(PackedStringArray([".."]), Vector2i(1, 0))
-	check(not battle.attack(battle.units[1], battle.units[0]), "enemy waits for its turn")
-	battle.end_turn()
-	check(battle.attack(battle.units[1], battle.units[0]), "enemy attacks on its turn")
-	battle.end_turn()
-	check(battle.turn == 2, "turn counter advances")
-
-
-func test_ai_closes_in() -> void:
-	var battle := duel(PackedStringArray(["........"]), Vector2i(7, 0))
-	battle.end_turn()
-	EnemyAI.take_turn(battle)
-	check(battle.units[1].cell == Vector2i(4, 0), "enemy advances by its full movement")
+func _run() -> void:
+	var errors := ErrorCounter.new()
+	OS.add_logger(errors)
+	var tests := 0
+	var checks := 0
+	var failed: Array[String] = []
+	var files := Array(DirAccess.get_files_at(DIRECTORY))
+	files.sort()
+	for file: String in files:
+		if not (file.begins_with("test_") and file.ends_with(".gd")):
+			continue
+		var script: GDScript = load(DIRECTORY.path_join(file))
+		if script == null or not script.can_instantiate():
+			failed.append("%s: could not be loaded" % file)
+			continue
+		for method: Dictionary in script.get_script_method_list():
+			var test_name: String = method["name"]
+			if not test_name.begins_with("test_"):
+				continue
+			var case: RefCounted = script.new()
+			case.tree = self
+			var errors_before := errors.count
+			await case.call(test_name)
+			case.clean_up()
+			tests += 1
+			checks += case.checks
+			var problems: Array[String] = case.failures
+			if errors.count > errors_before:
+				problems.append("the engine reported an error")
+			if case.checks == 0:
+				problems.append("no checks were made")
+			for problem in problems:
+				failed.append("%s %s: %s" % [file, test_name, problem])
+	OS.remove_logger(errors)
+	for line in failed:
+		printerr("FAIL " + line)
+	if failed.is_empty():
+		print("All tests passed (%d tests, %d checks)" % [tests, checks])
+	else:
+		print("%d failure(s) in %d tests" % [failed.size(), tests])
+	quit(0 if failed.is_empty() else 1)

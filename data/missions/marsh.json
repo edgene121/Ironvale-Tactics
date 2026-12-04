@@ -1,0 +1,30 @@
+{
+	"name": "The Marsh Road",
+	"briefing": "The bandits answer to a marsh witch whose beasts hunt the causeway. Wading is slow and leaves you exposed; the old shrine restores whoever holds it.",
+	"map": [
+		"ff....~~..ff",
+		"f..ff.~~...f",
+		"....f.~ww...",
+		"..~~...ww.h.",
+		"..~~~.......",
+		"...~~..ff.h.",
+		"..h....f~~..",
+		".hh..+..~~..",
+		"ff.......fff"
+	],
+	"deployment": [[0, 3], [0, 4], [0, 5], [1, 4], [1, 3], [1, 5]],
+	"enemies": [
+		{"class": "warg", "level": 2, "at": [8, 0]},
+		{"class": "warg", "level": 2, "at": [9, 8]},
+		{"class": "raider", "level": 3, "at": [8, 4]},
+		{"class": "raider", "level": 3, "at": [9, 5], "behavior": "guard"},
+		{"class": "shaman", "level": 3, "at": [11, 4], "behavior": "guard"},
+		{"class": "marksman", "level": 2, "at": [10, 3], "behavior": "guard"}
+	],
+	"objective": {"type": "rout"},
+	"reward": {
+		"gold": 240,
+		"items": {"ether": 2, "venom_dirk": 1},
+		"recruits": [{"name": "Edric", "class": "mage", "level": 3}]
+	}
+}

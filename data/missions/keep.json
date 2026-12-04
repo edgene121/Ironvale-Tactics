@@ -1,0 +1,36 @@
+{
+	"name": "Ironvale Keep",
+	"briefing": "Warlord Gorrak holds your own keep. His guard will scatter once he falls. The gates are narrow and his bowmen have the high ground.",
+	"map": [
+		"ff.....#######",
+		"f......#.h.h.#",
+		"...ff..#.....#",
+		"...f.......+.#",
+		"..~~...##.##.#",
+		"..~~...#.....#",
+		"..~~...##.##.#",
+		"...f.......+.#",
+		"...ff..#.....#",
+		"f......#.h.h.#",
+		"ff.....#######"
+	],
+	"deployment": [[0, 5], [0, 4], [0, 6], [1, 5], [1, 4], [1, 6]],
+	"enemies": [
+		{"class": "raider", "level": 6, "at": [6, 3]},
+		{"class": "raider", "level": 6, "at": [6, 7]},
+		{"class": "warg", "level": 6, "at": [5, 0]},
+		{"class": "marksman", "level": 6, "at": [9, 1], "behavior": "hold"},
+		{"class": "marksman", "level": 6, "at": [9, 9], "behavior": "hold"},
+		{"class": "brute", "level": 6, "at": [8, 3], "behavior": "guard"},
+		{"class": "brute", "level": 6, "at": [8, 7], "behavior": "guard"},
+		{"class": "shaman", "level": 7, "at": [12, 4], "behavior": "guard"},
+		{"name": "Gorrak", "class": "warlord", "level": 8, "at": [11, 5], "behavior": "guard", "leader": true}
+	],
+	"reinforcements": [
+		{"turn": 4, "enemies": [
+			{"name": "Late Patrol", "class": "raider", "level": 6, "at": [0, 1]}
+		]}
+	],
+	"objective": {"type": "defeat_leader"},
+	"reward": {"gold": 600}
+}

@@ -1,0 +1,9 @@
+{
+	".": {"name": "Plain", "color": "5b8c4a", "cost": {"foot": 1, "beast": 1}},
+	"f": {"name": "Forest", "pattern": "trees", "color": "2f5d34", "cost": {"foot": 2, "beast": 1}, "defense": 2},
+	"h": {"name": "Hill", "pattern": "mound", "color": "8a7a4f", "cost": {"foot": 2, "beast": 2}, "defense": 1},
+	"#": {"name": "Wall", "pattern": "bricks", "color": "55555f"},
+	"~": {"name": "Marsh", "pattern": "reeds", "color": "4e6b66", "cost": {"foot": 3, "beast": 3}, "defense": -1},
+	"w": {"name": "Deep water", "pattern": "waves", "color": "2c4f7c"},
+	"+": {"name": "Shrine", "pattern": "cross", "color": "a99bc4", "cost": {"foot": 1, "beast": 1}, "defense": 1, "heal": 4}
+}

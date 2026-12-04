@@ -1,0 +1,168 @@
+extends "res://tests/case.gd"
+
+const Campaign := preload("res://scripts/campaign/campaign.gd")
+const GameData := preload("res://scripts/data/game_data.gd")
+const SaveGame := preload("res://scripts/campaign/save_game.gd")
+
+const Items := preload("res://tests/test_items.gd")
+
+## Kept apart from real saves, and emptied after every test.
+const DIRECTORY := "user://test_saves"
+
+var data: GameData = Items.shop_data()
+var store := SaveGame.new(data, DIRECTORY)
+
+
+func clean_up() -> void:
+	if not DirAccess.dir_exists_absolute(DIRECTORY):
+		return
+	for file in DirAccess.get_files_at(DIRECTORY):
+		DirAccess.remove_absolute(DIRECTORY.path_join(file))
+	DirAccess.remove_absolute(DIRECTORY)
+
+
+## A campaign with some history and a battle part-way through a turn.
+func mid_battle() -> Array:
+	var campaign := Campaign.new(data)
+	campaign.gold = 77
+	campaign.roster[0].xp = 33
+	campaign.inventory.add(data.items["mail"])
+	campaign.equip(campaign.roster[0], data.items["mail"])
+	var battle := campaign.create_battle()
+	var ann := battle.units[0]
+	battle.units[1].hp = 3
+	battle.units[1].sp = 4
+	battle.units[2].add_condition(data.statuses["poison"], 2, false)
+	battle.units[2].alerted = true
+	battle.move(ann, Vector2i(2, 0))
+	return [campaign, battle]
+
+
+func test_a_battle_survives_the_round_trip() -> void:
+	var state := mid_battle()
+	equal(store.write("1", state[0], state[1]), OK, "written")
+	var loaded := store.read("1")
+	equal(loaded.errors, [] as Array[String], "reads back cleanly")
+	equal(loaded.campaign.gold, 77, "gold")
+	equal(loaded.campaign.roster[0].xp, 33, "experience")
+	equal(loaded.campaign.roster[0].equipment["armor"].id, "mail", "equipment")
+	equal(loaded.campaign.inventory.count(data.items["tonic"]), 1, "stores")
+	var ann := loaded.battle.units[0]
+	equal(ann.cell, Vector2i(2, 0), "position")
+	check(loaded.battle.undo_move(ann), "the move can still be taken back")
+	equal(ann.cell, Vector2i.ZERO, "to where it started")
+	equal(loaded.battle.units[1].hp, 3, "health")
+	equal(loaded.battle.units[1].sp, 4, "skill points")
+	var foe := loaded.battle.units[2]
+	equal(foe.condition_of("poison").turns, 2, "statuses")
+	check(foe.alerted, "alertness")
+
+
+func test_a_loaded_battle_plays_on_to_victory() -> void:
+	var state := mid_battle()
+	store.write("1", state[0], state[1])
+	var loaded := store.read("1")
+	loaded.battle.units[2].take_damage(100)
+	check(loaded.campaign.finish(loaded.battle).victory, "wins")
+	equal(loaded.campaign.progress, 1, "progress")
+	equal(loaded.campaign.roster.size(), 2, "the company is intact")
+
+
+func test_removed_equipment_stays_removed() -> void:
+	var source := Fixtures.tables()
+	source["items"]["cap"] = {"name": "Cap", "description": "", "slot": "armor", "type": "any"}
+	source["classes"]["fighter"]["armour"] = ["any"]
+	source["classes"]["fighter"]["equipment"] = {"weapon": "blade", "armor": "cap"}
+	source["missions"] = {}
+	source["campaign"] = {"party": [{"name": "Ann", "class": "fighter"}], "missions": []}
+	var own := Fixtures.data(source)
+	var campaign := Campaign.new(own)
+	check(campaign.unequip(campaign.roster[0], "armor"), "taken off")
+	var loaded := SaveGame.new(own).decode(JSON.parse_string(JSON.stringify(SaveGame.encode(campaign))))
+	check(not loaded.campaign.roster[0].equipment.has("armor"), "class kit is not restored")
+
+
+func test_reinforcements_are_remembered() -> void:
+	var source := Fixtures.tables()
+	source["missions"] = {
+		"waves": {
+			"name": "Waves", "briefing": "", "map": ["......"], "deployment": [[0, 0]],
+			"enemies": [{"class": "fighter", "at": [5, 0]}],
+			"reinforcements": [
+				{"turn": 2, "enemies": [{"class": "fighter", "at": [4, 0]}]},
+				{"turn": 5, "enemies": [{"class": "fighter", "at": [3, 0]}]},
+			],
+			"objective": {"type": "rout"},
+		}
+	}
+	source["campaign"] = {"party": [{"name": "Ann", "class": "fighter"}], "missions": ["waves"]}
+	var own := Fixtures.data(source)
+	var campaign := Campaign.new(own)
+	var battle := campaign.create_battle()
+	battle.end_turn()
+	battle.end_turn()
+	var loaded := SaveGame.new(own).decode(JSON.parse_string(JSON.stringify(SaveGame.encode(campaign, battle))))
+	equal(loaded.battle.units.size(), 3, "the arrived wave is on the field")
+	equal(loaded.battle.waves.size(), 1, "only the later wave is pending")
+
+
+func test_saving_between_battles() -> void:
+	equal(store.write("2", Campaign.new(data)), OK, "written")
+	var loaded := store.read("2")
+	check(loaded.errors.is_empty() and loaded.battle == null, "no battle")
+
+
+func test_cannot_save_during_the_enemy_turn() -> void:
+	var state := mid_battle()
+	state[1].end_turn()
+	equal(store.write("1", state[0], state[1]), ERR_UNAVAILABLE, "refused")
+	check(not store.exists("1"), "nothing written")
+
+
+func test_overwriting_and_finding_the_latest_save() -> void:
+	equal(store.latest_slot(), "", "nothing yet")
+	var campaign := Campaign.new(data)
+	store.write("3", campaign)
+	OS.delay_msec(5)
+	store.write("1", campaign)
+	equal(store.latest_slot(), "1", "newest wins")
+	OS.delay_msec(5)
+	campaign.gold = 5
+	equal(store.write("3", campaign), OK, "overwrites")
+	equal(store.latest_slot(), "3", "now newest")
+	equal(store.read("3").campaign.gold, 5, "new contents")
+	store.erase("3")
+	check(not store.exists("3"), "erased")
+
+
+func test_damaged_files_are_refused() -> void:
+	DirAccess.make_dir_recursive_absolute(DIRECTORY)
+	var file := FileAccess.open(store.path_for("1"), FileAccess.WRITE)
+	file.store_string("{\"version\": 1, \"camp")
+	file.close()
+	var loaded := store.read("1")
+	check(loaded.campaign == null and not loaded.errors.is_empty(), "truncated file")
+	check(not store.read("2").errors.is_empty(), "missing file")
+	check(not store.decode([1, 2]).errors.is_empty(), "not an object")
+
+
+func test_tampered_values_are_refused() -> void:
+	var state := mid_battle()
+	var good: Dictionary = JSON.parse_string(JSON.stringify(SaveGame.encode(state[0], state[1])))
+	equal(store.decode(good).errors.size(), 0, "the original is fine")
+	var cases := {
+		"incompatible version": func(save: Dictionary) -> void: save["version"] = 99,
+		"'class' must be one of": func(save: Dictionary) -> void: save["campaign"]["roster"][0]["class"] = "dragon",
+		"'gold' must be between": func(save: Dictionary) -> void: save["campaign"]["gold"] = -4,
+		"unknown key 'crown'": func(save: Dictionary) -> void: save["campaign"]["inventory"]["crown"] = 1,
+		"'hp' must be between": func(save: Dictionary) -> void: save["battle"]["units"][0]["hp"] = 999,
+		"two units stand at": func(save: Dictionary) -> void: save["battle"]["units"][1]["at"] = [2, 0],
+		"stands where nobody can": func(save: Dictionary) -> void: save["battle"]["units"][1]["at"] = [60, 0],
+		"does not match": func(save: Dictionary) -> void: save["battle"]["mission"] = "elsewhere",
+		"are not the company's": func(save: Dictionary) -> void: save["battle"]["units"].remove_at(1),
+	}
+	for expected: String in cases:
+		var bad := good.duplicate(true)
+		cases[expected].call(bad)
+		var loaded := store.decode(bad)
+		check(loaded.campaign == null and "\n".join(loaded.errors).contains(expected), "refuses: " + expected)

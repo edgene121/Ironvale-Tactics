@@ -1,0 +1,467 @@
+extends "res://scripts/ui/screen.gd"
+## Turns mouse and keyboard input into battle commands and paces the enemy turn.
+
+const Actions := preload("res://scripts/actions.gd")
+const Battle := preload("res://scripts/battle.gd")
+const BattlePanel := preload("res://scripts/ui/battle_panel.gd")
+const BoardView := preload("res://scripts/ui/board_view.gd")
+const Campaign := preload("res://scripts/campaign/campaign.gd")
+const Defs := preload("res://scripts/data/defs.gd")
+const Describe := preload("res://scripts/ui/describe.gd")
+const EnemyAI := preload("res://scripts/enemy_ai.gd")
+const HelpDialog := preload("res://scripts/ui/help_dialog.gd")
+const ThreatMap := preload("res://scripts/ai/threat_map.gd")
+const Unit := preload("res://scripts/unit.gd")
+
+enum Phase { PLAYER, ENEMY, DONE }
+
+const ENEMY_STEP_SECONDS := 0.55
+const FLOAT_COLORS := {
+	"damage": Color("ff8578"), "heal": Color("8df09b"), "sp": Color("8cc8ff"),
+	"status": Color("f0d27a"), "level": Color("ffe066"),
+}
+
+var battle: Battle
+var board: BoardView
+var panel: BattlePanel
+var phase := Phase.PLAYER
+## The hero taking orders.
+var selected: Unit
+## The action waiting for a target, or null.
+var aiming: Defs.ActionDef
+var enemy_timer: Timer
+## Set once the battle is decided.
+var _report: Campaign.Report
+var _headline: Label
+var _end_turn_button: Button
+
+
+func _init(game_session: Session, shown: Battle) -> void:
+	super(game_session)
+	battle = shown
+
+
+func _ready() -> void:
+	var content := UiKit.page(self, 10)
+	var bar := UiKit.row(16)
+	_headline = UiKit.label("", UiKit.ACCENT)
+	_headline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_headline.clip_text = true
+	_end_turn_button = UiKit.button("End turn (Space)", end_turn)
+	UiKit.add_all(bar, [_headline, _end_turn_button, UiKit.button("Menu (Esc)", open_menu)])
+	var main := UiKit.row(10)
+	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	board = BoardView.new(battle)
+	panel = BattlePanel.new()
+	UiKit.add_all(main, [board, panel])
+	UiKit.add_all(content, [bar, main])
+
+	board.cell_clicked.connect(click)
+	board.cell_hovered.connect(func(_cell: Vector2i) -> void: _show_pointer())
+	board.back_requested.connect(step_back)
+	battle.message.connect(panel.add_message)
+	battle.unit_affected.connect(func(cell: Vector2i, kind: String, text: String) -> void:
+		board.add_floating_text(cell, text, FLOAT_COLORS[kind])
+	)
+	enemy_timer = Timer.new()
+	enemy_timer.wait_time = ENEMY_STEP_SECONDS
+	enemy_timer.timeout.connect(advance_enemy)
+	add_child(enemy_timer)
+
+	panel.add_message("Objective: " + battle.objective.describe())
+	_resume_battle()
+
+
+## --- Player commands ---------------------------------------------------------
+
+
+func click(cell: Vector2i) -> void:
+	if phase != Phase.PLAYER or modal != null:
+		return
+	if aiming != null:
+		if battle.use(selected, aiming, cell):
+			_after_action()
+		return
+	var occupant := battle.unit_at(cell)
+	if occupant != null and occupant.team == Unit.Team.PLAYER:
+		if not occupant.has_acted:
+			select(occupant)
+		return
+	if selected != null:
+		if occupant != null:
+			if battle.attack(selected, occupant):
+				_after_action()
+				return
+		elif battle.move(selected, cell):
+			_after_action()
+			return
+	select(null)
+
+
+func select(unit: Unit) -> void:
+	selected = unit
+	aiming = null
+	refresh()
+
+
+## Starts aiming `action`. Choosing a self-centred action a second time uses it.
+func choose(action: Defs.ActionDef) -> void:
+	if phase != Phase.PLAYER or selected == null:
+		return
+	if aiming == action and action.target == "self":
+		click(selected.cell)
+		return
+	var reason := battle.why_unusable(selected, action)
+	if reason != "":
+		panel.set_preview("%s: %s." % [action.name, reason.to_lower()])
+		return
+	if Actions.target_cells(battle, selected, action, selected.cell).is_empty():
+		panel.set_preview("%s: no target in range from here." % action.name)
+		return
+	aiming = action
+	refresh()
+
+
+func wait_selected() -> void:
+	if phase == Phase.PLAYER and selected != null:
+		battle.wait(selected)
+		_after_action()
+
+
+func undo_move() -> void:
+	if phase == Phase.PLAYER and selected != null and battle.undo_move(selected):
+		aiming = null
+		refresh()
+
+
+## Cancels aiming, then a move, then the selection. False when nothing was open.
+func step_back() -> bool:
+	if modal != null or phase != Phase.PLAYER:
+		return false
+	if aiming != null:
+		aiming = null
+	elif selected != null and battle.can_undo_move(selected):
+		battle.undo_move(selected)
+	elif selected != null:
+		selected = null
+	else:
+		return false
+	refresh()
+	return true
+
+
+func select_next() -> void:
+	if phase != Phase.PLAYER:
+		return
+	var ready := _ready_heroes()
+	if not ready.is_empty():
+		select(ready[(ready.find(selected) + 1) % ready.size()])
+
+
+func end_turn() -> void:
+	if phase != Phase.PLAYER or modal != null:
+		return
+	selected = null
+	aiming = null
+	battle.end_turn()
+	if battle.is_over():
+		_conclude()
+		return
+	phase = Phase.ENEMY
+	enemy_timer.start()
+	refresh()
+
+
+## Skills of the selected hero followed by the consumables in store.
+func options() -> Array[Defs.ActionDef]:
+	var result: Array[Defs.ActionDef] = []
+	if selected != null:
+		result.append_array(selected.skills())
+		for item in battle.inventory.items("consumable"):
+			result.append(item.use)
+	return result
+
+
+## Leaves a decided battle for the account of it.
+func finish() -> void:
+	if phase == Phase.DONE:
+		go("result", _report)
+
+
+## --- Turn flow ---------------------------------------------------------------
+
+
+## One enemy unit acts. Waits while a dialog is open.
+func advance_enemy() -> void:
+	if phase != Phase.ENEMY or modal != null:
+		return
+	var plan := EnemyAI.step(battle)
+	if plan != null:
+		board.focus = plan.unit
+	if battle.is_over():
+		_conclude()
+	elif plan == null:
+		battle.end_turn()
+		_resume_battle()
+	else:
+		refresh()
+
+
+## Hands control to whoever's turn it is, as when a turn or a loaded save begins.
+func _resume_battle() -> void:
+	enemy_timer.stop()
+	if battle.is_over():
+		_conclude()
+		return
+	if battle.active_team == Unit.Team.ENEMY:
+		phase = Phase.ENEMY
+		enemy_timer.start()
+		refresh()
+		return
+	phase = Phase.PLAYER
+	if _ready_heroes().is_empty():
+		# Everyone is stunned.
+		end_turn()
+		return
+	session.autosave(battle)
+	refresh()
+
+
+func _after_action() -> void:
+	aiming = null
+	if selected != null and (selected.has_acted or not selected.is_alive()):
+		selected = null
+	if battle.is_over():
+		_conclude()
+	elif _ready_heroes().is_empty():
+		end_turn()
+	else:
+		refresh()
+
+
+## Settles the campaign at once, so that leaving cannot lose the outcome.
+func _conclude() -> void:
+	if phase == Phase.DONE:
+		return
+	phase = Phase.DONE
+	_report = session.finish_mission(battle)
+	enemy_timer.stop()
+	selected = null
+	aiming = null
+	panel.add_message("Victory!" if battle.winner() == Unit.Team.PLAYER else "The company is beaten.")
+	refresh()
+
+
+func _ready_heroes() -> Array[Unit]:
+	var result: Array[Unit] = []
+	result.assign(battle.living(Unit.Team.PLAYER).filter(
+		func(unit: Unit) -> bool: return not unit.has_acted
+	))
+	return result
+
+
+## --- Menus and keys ----------------------------------------------------------
+
+
+func open_menu() -> void:
+	var dialog := Modal.new("Paused")
+	var save := UiKit.button("Save game", open_save_dialog.bind(battle))
+	save.disabled = not session.saves.can_save(battle)
+	var restart := UiKit.button("Restart mission", ask_restart)
+	restart.disabled = phase == Phase.DONE
+	UiKit.add_all(dialog.body, [
+		save,
+		UiKit.button("Load game", open_load_dialog),
+		UiKit.button("How to play", func() -> void: open(HelpDialog.new())),
+		restart,
+		UiKit.button("Main menu", _ask_quit),
+	])
+	dialog.add_button("Resume", dialog.close)
+	open(dialog)
+
+
+func ask_restart() -> void:
+	if phase == Phase.DONE:
+		return
+	confirm(
+		"Restart mission", "The battle starts over with the company as it entered.", "Restart",
+		func() -> void: go("battle", session.campaign.create_battle())
+	)
+
+
+func _ask_quit() -> void:
+	if phase == Phase.DONE:
+		go("title")
+		return
+	confirm(
+		"Main menu", "Continue resumes from the start of your latest turn. Save first to keep this moment.",
+		"Leave", func() -> void: go("title")
+	)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if modal != null:
+		super(event)
+		return
+	if not event.is_pressed() or event.is_echo():
+		return
+	var key: Key = event.keycode
+	match key:
+		KEY_ESCAPE:
+			if not step_back():
+				open_menu()
+		KEY_SPACE:
+			end_turn()
+		KEY_ENTER:
+			finish()
+		KEY_R:
+			ask_restart()
+		KEY_TAB:
+			select_next()
+		KEY_W:
+			wait_selected()
+		KEY_U:
+			undo_move()
+		KEY_A:
+			if selected != null:
+				choose(selected.attack_action())
+		_:
+			var index := key - KEY_1
+			if index < 0 or index >= mini(options().size(), 9):
+				return
+			choose(options()[index])
+	get_viewport().set_input_as_handled()
+
+
+## --- Display -----------------------------------------------------------------
+
+
+## Redraws everything after the battle or the selection changed.
+func refresh() -> void:
+	var turns := "Turn %d" % battle.turn
+	if battle.objective.turn_limit > 0:
+		turns += " of %d" % battle.objective.turn_limit
+	var mission: Variant = session.data.missions.get(battle.mission_id)
+	var title: String = mission.name if mission != null else "Skirmish"
+	_headline.text = "%s  |  %s  |  %s" % [title, turns, battle.objective.describe()]
+	_end_turn_button.disabled = phase != Phase.PLAYER
+	if phase == Phase.PLAYER:
+		board.focus = selected
+	panel.set_commands(_commands())
+	_show_pointer()
+
+
+## Redraws what depends on where the mouse is. Commands are left alone.
+func _show_pointer() -> void:
+	var hovered: Unit = battle.unit_at(board.hover) if board.hover != BoardView.NOWHERE else null
+	board.marks = _marks(hovered)
+	panel.show_unit(hovered if hovered != null else selected)
+	panel.set_preview(_preview(hovered))
+	board.queue_redraw()
+
+
+func _marks(hovered: Unit) -> Dictionary:
+	var marks := {}
+	if hovered != null and hovered.team == Unit.Team.ENEMY and aiming == null:
+		marks["danger"] = _standable(ThreatMap.threatened_by(battle, hovered).keys())
+	if selected == null:
+		return marks
+	if aiming != null:
+		marks["target"] = Actions.target_cells(battle, selected, aiming, selected.cell)
+		if marks["target"].has(board.hover):
+			marks["area"] = battle.grid.cells_within(board.hover, 0, aiming.radius)
+		return marks
+	marks["target"] = Actions.target_cells(battle, selected, selected.attack_action(), selected.cell)
+	var moves := battle.destinations(selected)
+	if not moves.is_empty():
+		marks["move"] = moves
+		marks["reach"] = _standable(ThreatMap.threatened_by(battle, selected).keys()).filter(
+			func(cell: Vector2i) -> bool: return not moves.has(cell)
+		)
+	return marks
+
+
+## Only cells somebody could occupy are worth marking.
+func _standable(cells: Array) -> Array:
+	return cells.filter(
+		func(cell: Vector2i) -> bool:
+			return battle.grid.contains(cell) and not battle.grid.terrain_at(cell).costs.is_empty()
+	)
+
+
+func _commands() -> Array[BattlePanel.Command]:
+	var list: Array[BattlePanel.Command] = []
+	if phase == Phase.DONE:
+		list.append(BattlePanel.Command.new("Continue (Enter)", finish))
+		return list
+	if selected == null:
+		return list
+	list.append(_action_command("A  Attack", selected.attack_action()))
+	var choices := options()
+	for i in choices.size():
+		var action := choices[i]
+		var amount := "%d SP" % action.cost
+		if action.kind == "item":
+			amount = "x%d" % battle.inventory.count(battle.inventory.item_for(action))
+		var key := "%d  " % (i + 1) if i < 9 else ""
+		list.append(_action_command("%s%s (%s)" % [key, action.name, amount], action))
+	list.append(BattlePanel.Command.new("W  Wait", wait_selected))
+	var undo := BattlePanel.Command.new("U  Undo move", undo_move)
+	undo.enabled = battle.can_undo_move(selected)
+	list.append(undo)
+	return list
+
+
+func _action_command(text: String, action: Defs.ActionDef) -> BattlePanel.Command:
+	var command := BattlePanel.Command.new(text, choose.bind(action))
+	var reason := battle.why_unusable(selected, action)
+	command.enabled = reason == ""
+	command.active = action == aiming
+	command.tooltip = Describe.action(action, selected)
+	if reason != "":
+		command.tooltip += "\n" + reason
+	return command
+
+
+## What the pointer would do, or advice on what to do next.
+func _preview(hovered: Unit) -> String:
+	match phase:
+		Phase.ENEMY:
+			return "The enemy is moving..."
+		Phase.DONE:
+			return "Victory!" if battle.winner() == Unit.Team.PLAYER else "Defeat."
+	var cell := board.hover
+	if aiming != null:
+		if cell != BoardView.NOWHERE and Actions.can_target(battle, selected, aiming, selected.cell, cell):
+			return _forecast(aiming, cell)
+		var hint := "Click your own hero, or choose it again, to use it." if aiming.target == "self" else "Choose a target."
+		return "%s\n%s" % [Describe.action(aiming, selected), hint]
+	if selected != null and hovered != null and battle.can_attack(selected, hovered):
+		return _forecast(selected.attack_action(), cell)
+	if cell != BoardView.NOWHERE and (selected == null or cell != selected.cell):
+		return _terrain(cell)
+	if selected != null:
+		if battle.objective.kind == "reach" and selected.cell == battle.objective.cell:
+			return "Wait (W) to hold the goal and win."
+		return "Click a blue cell to move, or a marked foe to attack."
+	return "Click one of your heroes."
+
+
+func _forecast(action: Defs.ActionDef, cell: Vector2i) -> String:
+	var lines: Array[String] = [action.name]
+	for outcome in Actions.forecast(battle, selected, action, selected.cell, cell):
+		lines.append(Describe.outcome(outcome))
+	return "\n".join(lines)
+
+
+func _terrain(cell: Vector2i) -> String:
+	var terrain := battle.grid.terrain_at(cell)
+	var facts: Array[String] = []
+	if terrain.costs.is_empty():
+		facts.append("impassable")
+	else:
+		facts.append("defense %+d" % terrain.defense)
+		facts.append("movement cost %d" % terrain.costs.get("foot", 0))
+	if terrain.heal > 0:
+		facts.append("restores %d HP each turn" % terrain.heal)
+	return "%s: %s" % [terrain.name, ", ".join(facts)]

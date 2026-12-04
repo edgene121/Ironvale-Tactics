@@ -1,0 +1,280 @@
+extends "res://tests/case.gd"
+## Drives the real main scene: buttons are pressed and, for the board, mouse and
+## key events are pushed through the viewport.
+
+const BattleScreen := preload("res://scripts/ui/battle_screen.gd")
+const CampaignScreen := preload("res://scripts/ui/campaign_screen.gd")
+const CompanyScreen := preload("res://scripts/ui/company_screen.gd")
+const ResultScreen := preload("res://scripts/ui/result_screen.gd")
+const ShopScreen := preload("res://scripts/ui/shop_screen.gd")
+const TitleScreen := preload("res://scripts/ui/title_screen.gd")
+const Unit := preload("res://scripts/unit.gd")
+
+## Kept apart from real saves, and removed after every test.
+const DIRECTORY := "user://test_ui_saves"
+
+var main: Control
+
+
+func clean_up() -> void:
+	if main != null:
+		main.free()
+		main = null
+	if DirAccess.dir_exists_absolute(DIRECTORY):
+		for file in DirAccess.get_files_at(DIRECTORY):
+			DirAccess.remove_absolute(DIRECTORY.path_join(file))
+		DirAccess.remove_absolute(DIRECTORY)
+
+
+func launch() -> void:
+	main = load("res://main.tscn").instantiate()
+	main.save_directory = DIRECTORY
+	tree.root.add_child(main)
+	await settle()
+
+
+## Lets containers lay themselves out and queued frees happen.
+func settle() -> void:
+	for frame in 3:
+		await tree.process_frame
+
+
+func buttons(node: Node, found: Array[Button] = []) -> Array[Button]:
+	if node is Button:
+		found.append(node)
+	for child in node.get_children():
+		buttons(child, found)
+	return found
+
+
+## Presses the first enabled button whose text starts with `text`. An open dialog
+## hides everything behind it.
+func press(text: String) -> bool:
+	var scope: Node = main.screen.modal if main.screen.modal != null else main.screen
+	for button in buttons(scope):
+		if button.text.begins_with(text) and not button.disabled:
+			button.pressed.emit()
+			await settle()
+			return true
+	check(false, "no enabled button '%s'" % text)
+	return false
+
+
+func key(code: Key) -> void:
+	var event := InputEventKey.new()
+	event.keycode = code
+	event.pressed = true
+	tree.root.push_input(event, true)
+	await settle()
+
+
+func mouse(cell: Vector2i, which := MOUSE_BUTTON_LEFT) -> void:
+	var board: Control = main.screen.board
+	var event := InputEventMouseButton.new()
+	event.button_index = which
+	event.pressed = true
+	event.position = board.get_global_transform() * board.cell_rect(cell).get_center()
+	tree.root.push_input(event, true)
+	await settle()
+
+
+## Runs the enemy turn without waiting for the timer.
+func play_enemy_turn() -> void:
+	var screen: BattleScreen = main.screen
+	screen.enemy_timer.stop()
+	var steps := 0
+	while screen.phase == BattleScreen.Phase.ENEMY and steps < 100:
+		screen.advance_enemy()
+		screen.enemy_timer.stop()
+		steps += 1
+
+
+func start_battle() -> BattleScreen:
+	await launch()
+	await press("New campaign")
+	await press("Begin mission")
+	return main.screen
+
+
+func test_menus_lead_through_the_camp() -> void:
+	await launch()
+	check(main.screen is TitleScreen, "opens on the title")
+	await press("How to play")
+	check(main.screen.modal != null, "help is shown")
+	await key(KEY_ESCAPE)
+	check(main.screen.modal == null, "escape closes it")
+	await press("New campaign")
+	check(main.screen is CampaignScreen, "camp")
+	await press("Company and equipment")
+	check(main.screen is CompanyScreen, "company")
+	var campaign: Variant = main.session.campaign
+	var data: Variant = main.session.data
+	campaign.inventory.add(data.items["steel_sword"])
+	main.screen.refresh()
+	await press("Equip")
+	equal(campaign.roster[0].weapon().id, "steel_sword", "equipped through the screen")
+	await press("Remove")
+	check(not campaign.roster[0].equipment.has("armor"), "armour removed")
+	main.screen.select(1)
+	await settle()
+	await press("Back")
+	await press("Armoury")
+	check(main.screen is ShopScreen, "armoury")
+	var gold: int = campaign.gold
+	await press("Buy")
+	check(campaign.gold < gold, "gold spent")
+	await press("Sell")
+	await press("Back")
+	await press("Main menu")
+	check(main.screen is TitleScreen, "back to the title")
+	await press("Continue")
+	check(main.screen is CampaignScreen, "continue returns to camp")
+	equal(main.session.campaign.roster[0].weapon().id, "steel_sword", "changes were autosaved")
+
+
+func test_mouse_and_keys_command_a_hero() -> void:
+	var screen: BattleScreen = await start_battle()
+	var hero := screen.battle.units[0]
+	var start := hero.cell
+	await mouse(start)
+	check(screen.selected == hero, "a click selects")
+	var goal := Vector2i(2, 2)
+	await mouse(goal)
+	equal(hero.cell, goal, "a click moves")
+	await mouse(goal, MOUSE_BUTTON_RIGHT)
+	equal(hero.cell, start, "right click takes the move back")
+	await key(KEY_2)
+	check(screen.aiming != null and screen.aiming.id == "shield_wall", "number keys pick skills")
+	await key(KEY_2)
+	check(hero.condition_of("guard") != null and hero.has_acted, "repeating a self skill uses it")
+	await key(KEY_TAB)
+	check(screen.selected != null and screen.selected != hero, "tab finds the next hero")
+	var second := screen.selected
+	await key(KEY_W)
+	check(second.has_acted, "wait")
+	await key(KEY_SPACE)
+	equal(screen.phase, BattleScreen.Phase.ENEMY, "space ends the turn")
+	await mouse(start)
+	check(screen.selected == null, "no commands during the enemy turn")
+	play_enemy_turn()
+	equal(screen.phase, BattleScreen.Phase.PLAYER, "control returns")
+	equal(screen.battle.turn, 2, "next turn")
+
+
+func test_the_enemy_turn_advances_by_itself() -> void:
+	var screen: BattleScreen = await start_battle()
+	screen.enemy_timer.wait_time = 0.01
+	screen.end_turn()
+	var waited := 0
+	while screen.phase == BattleScreen.Phase.ENEMY and waited < 300:
+		await tree.create_timer(0.02).timeout
+		waited += 1
+	equal(screen.phase, BattleScreen.Phase.PLAYER, "the timer plays the enemy side")
+
+
+func test_saving_and_loading_from_the_pause_menu() -> void:
+	var screen: BattleScreen = await start_battle()
+	var cell := Vector2i(2, 2)
+	screen.click(screen.battle.units[0].cell)
+	screen.click(cell)
+	await key(KEY_ESCAPE)
+	await key(KEY_ESCAPE)
+	await key(KEY_ESCAPE)
+	check(screen.modal != null, "escape backs out and then opens the menu")
+	equal(screen.battle.units[0].cell, Vector2i(0, 2), "the move was undone on the way")
+	await press("Resume")
+	screen.click(screen.battle.units[0].cell)
+	screen.click(cell)
+	await press("Menu")
+	await press("Save game")
+	await press("Save")
+	check(main.session.saves.exists("1"), "slot one written")
+	await press("Close")
+	screen.battle.units[0].hp = 1
+	await press("Menu")
+	await press("Load game")
+	main.screen.modal.loaded.emit("1")
+	await settle()
+	var restored: BattleScreen = main.screen
+	check(restored != screen, "a fresh battle screen")
+	equal(restored.battle.units[0].cell, cell, "position restored")
+	equal(restored.battle.units[0].hp, restored.battle.units[0].max_hp, "health restored")
+
+
+func test_overwriting_and_deleting_saves_ask_twice() -> void:
+	await launch()
+	await press("New campaign")
+	await press("Save game")
+	await press("Save")
+	main.session.campaign.gold = 999
+	await press("Overwrite")
+	equal(main.session.saves.read("1").campaign.gold, 150, "one press changes nothing")
+	await press("Confirm overwrite")
+	equal(main.session.saves.read("1").campaign.gold, 999, "the second overwrites")
+	await press("Delete")
+	check(main.session.saves.exists("1"), "still there")
+	await press("Confirm delete")
+	check(not main.session.saves.exists("1"), "gone")
+
+
+func test_victory_leads_to_the_next_mission() -> void:
+	var screen: BattleScreen = await start_battle()
+	var hero := screen.battle.units[0]
+	var enemies := screen.battle.living(Unit.Team.ENEMY)
+	for foe in enemies.slice(1):
+		foe.hp = 0
+	enemies[0].cell = hero.cell + Vector2i.RIGHT
+	enemies[0].hp = 1
+	await mouse(hero.cell)
+	await mouse(enemies[0].cell)
+	equal(screen.phase, BattleScreen.Phase.DONE, "battle won")
+	equal(main.session.campaign.progress, 1, "the victory is settled immediately")
+	equal(main.session.saves.read("auto").campaign.progress, 1, "and autosaved")
+	await key(KEY_R)
+	check(screen.modal == null, "a decided battle cannot be restarted")
+	await press("Continue")
+	check(main.screen is ResultScreen, "results")
+	await press("Continue")
+	equal(main.session.campaign.progress, 1, "campaign advanced")
+	equal(main.session.campaign.roster.size(), 4, "the cleric joined")
+	await press("Begin mission")
+	equal((main.screen as BattleScreen).battle.mission_id, "marsh", "second map")
+
+
+func test_defeat_offers_another_try() -> void:
+	var screen: BattleScreen = await start_battle()
+	for hero in screen.battle.living(Unit.Team.PLAYER):
+		hero.hp = 0
+	screen.end_turn()
+	await settle()
+	await press("Continue")
+	await press("Try again")
+	check(main.screen is BattleScreen and main.screen != screen, "the mission restarts")
+	equal((main.screen as BattleScreen).battle.living(Unit.Team.PLAYER).size(), 3, "everyone is back")
+
+
+func test_every_mission_can_be_shown_and_inspected() -> void:
+	await launch()
+	await press("New campaign")
+	var campaign: Variant = main.session.campaign
+	for i in main.session.data.mission_order.size():
+		campaign.progress = i
+		main.show_screen("campaign")
+		await settle()
+		await press("Begin mission")
+		var screen: BattleScreen = main.screen
+		screen.select_next()
+		for unit in screen.battle.units:
+			screen.board._set_hover(unit.cell)
+		await settle()
+		var board := screen.board
+		var far := Vector2i(screen.battle.grid.width - 1, screen.battle.grid.height - 1)
+		check(board.get_rect().size.x >= board.tile_size() * screen.battle.grid.width, "map %d fits across" % i)
+		equal(board.cell_at(board.cell_rect(far).get_center()), far, "map %d maps points to cells" % i)
+		check(screen.panel.unit_card.text != "", "map %d describes units" % i)
+	campaign.progress = main.session.data.mission_order.size()
+	main.show_screen("campaign")
+	await settle()
+	check(buttons(main.screen).any(
+		func(button: Button) -> bool: return button.text == "Begin mission" and button.disabled
+	), "nothing left to fight")

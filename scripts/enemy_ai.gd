@@ -1,58 +1,184 @@
 extends RefCounted
-## Simple opponent: attack the weakest target in reach, otherwise advance.
+## Utility-based opponent. Every ready unit weighs each cell it can reach against
+## each action it could take from there, and the best plan of the whole side is
+## carried out first, so that later units build on what earlier ones achieved.
+## When nobody can do anything worthwhile, units reposition one at a time.
 
+const ActionScorer := preload("res://scripts/ai/action_scorer.gd")
+const Actions := preload("res://scripts/actions.gd")
 const Battle := preload("res://scripts/battle.gd")
+const Defs := preload("res://scripts/data/defs.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
+const ThreatMap := preload("res://scripts/ai/threat_map.gd")
 const Unit := preload("res://scripts/unit.gd")
 
-## Larger than any route on the maps in use.
-const UNLIMITED := 9999
+## A guard wakes when an opponent comes this close.
+const ALERT_RADIUS := 5
+const EXPOSURE_WEIGHT := 0.35
+## Extra caution about a cell where the unit expects to die.
+const DEATH_PENALTY := 12.0
+const COVER_WEIGHT := 0.8
+
+
+class Plan:
+	var unit: Unit
+	var destination: Vector2i
+	## Null when the plan is only to move or wait.
+	var action: Defs.ActionDef
+	var target: Vector2i
+	var score: float
+
+	func _init(who: Unit, to: Vector2i, value := 0.0, what: Defs.ActionDef = null, at := Vector2i.ZERO) -> void:
+		unit = who
+		destination = to
+		score = value
+		action = what
+		target = at
 
 
 static func take_turn(battle: Battle) -> void:
-	for unit in battle.living(battle.active_team):
-		if battle.is_over():
-			return
-		act(battle, unit)
+	while step(battle) != null:
+		pass
 
 
-static func act(battle: Battle, unit: Unit) -> void:
-	var opponents: Array[Unit] = []
+## Plans and carries out one unit's turn. Returns null when the side is done.
+static func step(battle: Battle) -> Plan:
+	var plan := next_plan(battle)
+	if plan != null:
+		execute(battle, plan)
+	return plan
+
+
+static func next_plan(battle: Battle) -> Plan:
+	if battle.is_over():
+		return null
+	var ready := battle.living(battle.active_team).filter(
+		func(unit: Unit) -> bool: return not unit.has_acted
+	)
+	if ready.is_empty():
+		return null
+	var threat := ThreatMap.new(battle, battle.active_team)
+	var best: Plan = null
+	for unit: Unit in ready:
+		_update_alert(battle, unit)
+		var plan := _best_action(battle, unit, threat)
+		if plan != null and (best == null or plan.score > best.score):
+			best = plan
+	if best != null:
+		return best
+	return _reposition(battle, ready[0], threat)
+
+
+static func execute(battle: Battle, plan: Plan) -> void:
+	if plan.destination != plan.unit.cell:
+		battle.move(plan.unit, plan.destination)
+	if plan.action != null:
+		battle.use(plan.unit, plan.action, plan.target)
+	if not plan.unit.has_acted:
+		battle.wait(plan.unit)
+
+
+static func _update_alert(battle: Battle, unit: Unit) -> void:
+	if unit.behavior != "guard" or unit.alerted:
+		return
+	unit.alerted = unit.hp < unit.max_hp or battle.units.any(
+		func(other: Unit) -> bool:
+			return (
+				other.is_alive()
+				and other.team != unit.team
+				and Grid.distance(unit.cell, other.cell) <= ALERT_RADIUS
+			)
+	)
+
+
+static func _is_stationary(unit: Unit) -> bool:
+	return unit.behavior == "hold" or (unit.behavior == "guard" and not unit.alerted)
+
+
+static func _candidate_cells(battle: Battle, unit: Unit) -> Array[Vector2i]:
+	if _is_stationary(unit) or unit.has_moved:
+		return [unit.cell]
+	return battle.destinations(unit)
+
+
+## The most valuable combination of cell, action and target, if any is worth taking.
+static func _best_action(battle: Battle, unit: Unit, threat: ThreatMap) -> Plan:
+	var actions: Array[Defs.ActionDef] = [unit.attack_action()]
+	actions.append_array(unit.skills())
+	actions = actions.filter(
+		func(action: Defs.ActionDef) -> bool: return battle.why_unusable(unit, action) == ""
+	)
+	var best: Plan = null
+	for cell in _candidate_cells(battle, unit):
+		var footing := _position_score(battle, unit, cell, threat)
+		for action in actions:
+			for target in Actions.target_cells(battle, unit, action, cell):
+				var value := ActionScorer.score(battle, unit, action, cell, target, threat)
+				if value > 0.0 and (best == null or value + footing > best.score):
+					best = Plan.new(unit, cell, value + footing, action, target)
+	return best
+
+
+## How comfortable a cell is to end the turn on.
+static func _position_score(battle: Battle, unit: Unit, cell: Vector2i, threat: ThreatMap) -> float:
+	var healing := mini(battle.grid.healing_at(cell), unit.max_hp - unit.hp)
+	var score := battle.grid.defense_at(cell) * COVER_WEIGHT + healing
+	var danger := threat.expected_damage(unit, cell)
+	# The wounded think harder about where they stand.
+	var caution := unit.character.class_def.caution / 100.0 * (2.0 - float(unit.hp) / unit.max_hp)
+	score -= danger * caution * EXPOSURE_WEIGHT
+	if danger >= unit.hp:
+		score -= DEATH_PENALTY * caution
+	return score
+
+
+## Nothing to hit: walk towards where the unit will next be useful.
+static func _reposition(battle: Battle, unit: Unit, threat: ThreatMap) -> Plan:
+	if _is_stationary(unit):
+		return Plan.new(unit, unit.cell)
+	var goals := _patients(battle, unit)
+	if goals.is_empty():
+		goals = _firing_positions(battle, unit)
+	var field := battle.grid.distance_field(goals, unit.move_type, battle.blocked_for(unit))
+	if not field.has(unit.cell):
+		# The way is sealed by opponents, so head for the blockade.
+		field = battle.grid.distance_field(goals, unit.move_type)
+	var best := Plan.new(unit, unit.cell, -INF)
+	for cell in _candidate_cells(battle, unit):
+		if not field.has(cell):
+			continue
+		var score: float = _position_score(battle, unit, cell, threat) * 0.5 - field[cell]
+		if score > best.score:
+			best = Plan.new(unit, cell, score)
+	return best
+
+
+## Cells from which `unit` could basic-attack an opponent, each with a handicap
+## that makes frail and important opponents more attractive to walk towards.
+static func _firing_positions(battle: Battle, unit: Unit) -> Dictionary:
+	var goals := {}
 	for other in battle.units:
-		if other.is_alive() and other.team != unit.team:
-			opponents.append(other)
-	if opponents.is_empty():
-		return
+		if not other.is_alive() or other.team == unit.team:
+			continue
+		var handicap := (
+			float(other.hp) / other.max_hp * 2.0
+			+ maxf(150.0 - other.character.class_def.priority, 0.0) / 50.0
+		)
+		for cell in battle.grid.cells_within(other.cell, unit.min_range, unit.max_range):
+			goals[cell] = minf(handicap, goals.get(cell, INF))
+	return goals
 
-	var best_cell := unit.cell
-	var best_target: Unit = null
-	for cell in battle.destinations(unit):
-		for target in opponents:
-			if Grid.distance(cell, target.cell) > unit.attack_range:
+
+## For healers: cells within reach of an ally who badly needs them.
+static func _patients(battle: Battle, unit: Unit) -> Dictionary:
+	var goals := {}
+	for action in unit.skills():
+		var heals := action.effects.any(func(effect: Defs.EffectDef) -> bool: return effect.kind == "heal")
+		if action.target != "ally" or not heals:
+			continue
+		for ally in battle.living(unit.team):
+			if ally == unit or ally.hp * 3 > ally.max_hp * 2:
 				continue
-			if best_target == null or target.hp < best_target.hp:
-				best_cell = cell
-				best_target = target
-
-	if best_target != null:
-		battle.move(unit, best_cell)
-		battle.attack(unit, best_target)
-		return
-
-	battle.move(unit, _advance_cell(battle, unit, opponents))
-	battle.wait(unit)
-
-
-## The reachable cell with the shortest walk to a position next to any opponent.
-static func _advance_cell(battle: Battle, unit: Unit, opponents: Array[Unit]) -> Vector2i:
-	var best_cell := unit.cell
-	var best_cost := UNLIMITED
-	for cell in battle.destinations(unit):
-		var found := battle.grid.search(cell, UNLIMITED)
-		for target in opponents:
-			for direction in Grid.DIRECTIONS:
-				var beside: Vector2i = target.cell + direction
-				if found.has(beside) and found[beside]["cost"] < best_cost:
-					best_cost = found[beside]["cost"]
-					best_cell = cell
-	return best_cell
+			for cell in battle.grid.cells_within(ally.cell, action.min_range, action.max_range):
+				goals[cell] = float(ally.hp) / ally.max_hp
+	return goals

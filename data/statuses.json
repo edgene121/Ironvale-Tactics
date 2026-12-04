@@ -1,0 +1,47 @@
+{
+	"poison": {
+		"name": "Poisoned", "badge": "Ps", "color": "8e44ad",
+		"description": "Loses 3 HP at the start of each turn.",
+		"duration": 3, "harmful": true, "hp_per_turn": -3
+	},
+	"burn": {
+		"name": "Burning", "badge": "Br", "color": "e0662b",
+		"description": "Loses 2 HP each turn; armour is weakened.",
+		"duration": 2, "harmful": true, "hp_per_turn": -2, "modifiers": {"defense": -2}
+	},
+	"stunned": {
+		"name": "Stunned", "badge": "St", "color": "e8c420",
+		"description": "Cannot move or act.",
+		"duration": 1, "harmful": true, "blocks": ["act"]
+	},
+	"rooted": {
+		"name": "Rooted", "badge": "Rt", "color": "8a6a3a",
+		"description": "Cannot move, but can still act.",
+		"duration": 1, "harmful": true, "blocks": ["move"]
+	},
+	"slowed": {
+		"name": "Slowed", "badge": "Sl", "color": "4aa3c7",
+		"description": "Movement reduced by 2.",
+		"duration": 2, "harmful": true, "modifiers": {"movement": -2}
+	},
+	"weakened": {
+		"name": "Weakened", "badge": "Wk", "color": "7d5a6a",
+		"description": "Attack and magic reduced by 3.",
+		"duration": 2, "harmful": true, "modifiers": {"attack": -3, "magic": -3}
+	},
+	"silenced": {
+		"name": "Silenced", "badge": "Si", "color": "6c6c8a",
+		"description": "Cannot use skills.",
+		"duration": 2, "harmful": true, "blocks": ["skill"]
+	},
+	"guard": {
+		"name": "Guarding", "badge": "Gd", "color": "5d8fd6",
+		"description": "Defense raised by 4 and resistance by 3.",
+		"duration": 1, "harmful": false, "modifiers": {"defense": 4, "resistance": 3}
+	},
+	"inspired": {
+		"name": "Inspired", "badge": "In", "color": "d99a2b",
+		"description": "Attack and magic raised by 3.",
+		"duration": 2, "harmful": false, "modifiers": {"attack": 3, "magic": 3}
+	}
+}

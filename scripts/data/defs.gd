@@ -1,0 +1,289 @@
+extends RefCounted
+## Immutable definitions parsed from the JSON files in res://data.
+
+const Reader := preload("res://scripts/data/data_reader.gd")
+
+const STATS: Array[String] = ["hp", "sp", "attack", "magic", "defense", "resistance", "movement"]
+const MOVE_TYPES: Array[String] = ["foot", "beast"]
+const SCHOOLS: Array[String] = ["physical", "magical"]
+const TARGETS: Array[String] = ["enemy", "ally", "self", "cell"]
+const AFFECTS: Array[String] = ["enemies", "allies", "all"]
+const EFFECTS: Array[String] = ["damage", "heal", "restore_sp", "push", "status", "cleanse"]
+## Decorations the board knows how to draw over a terrain colour.
+const PATTERNS: Array[String] = ["", "trees", "mound", "bricks", "waves", "reeds", "cross"]
+const MODIFIABLE: Array[String] = ["attack", "magic", "defense", "resistance", "movement"]
+const BLOCKS: Array[String] = ["move", "skill", "act"]
+const SLOTS: Array[String] = ["weapon", "armor", "accessory", "consumable"]
+## The slots a character wears something in.
+const EQUIPMENT_SLOTS: Array[String] = ["weapon", "armor", "accessory"]
+
+
+class TerrainDef:
+	var symbol: String
+	var name: String
+	var color: Color
+	var pattern: String
+	## Movement cost per move type. A move type that is missing cannot enter.
+	var costs := {}
+	var defense := 0
+	## Hit points recovered by a unit that starts its turn here.
+	var heal := 0
+
+	func _init(id: String, reader: Reader) -> void:
+		symbol = id
+		if symbol.length() != 1:
+			reader.error("a terrain symbol is a single character")
+		name = reader.text("name")
+		color = Color.from_string(reader.text("color"), Color.MAGENTA)
+		pattern = reader.choice("pattern", PATTERNS, "")
+		costs = reader.int_map("cost", MOVE_TYPES, {})
+		for move_type: String in costs:
+			if costs[move_type] < 1:
+				reader.error("movement cost must be at least 1")
+		defense = reader.integer("defense", 0)
+		heal = reader.integer("heal", 0)
+		reader.finish()
+
+
+## A condition that lasts a number of its bearer's turns.
+class StatusDef:
+	var id: String
+	var name: String
+	## Two or three letters shown on the unit.
+	var badge: String
+	var color: Color
+	var description: String
+	var duration: int
+	var harmful: bool
+	var modifiers := {}
+	## Applied at the start of each of the bearer's turns; negative values hurt.
+	var hp_per_turn := 0
+	## Any of "move", "skill" and "act". Blocking "act" blocks the other two.
+	var blocks: Array[String] = []
+
+	func _init(status_id: String, reader: Reader) -> void:
+		id = status_id
+		name = reader.text("name")
+		badge = reader.text("badge")
+		color = Color.from_string(reader.text("color"), Color.MAGENTA)
+		description = reader.text("description")
+		duration = reader.integer("duration")
+		if duration < 1:
+			reader.error("'duration' must be at least 1")
+		harmful = reader.boolean("harmful")
+		modifiers = reader.int_map("modifiers", MODIFIABLE, {})
+		hp_per_turn = reader.integer("hp_per_turn", 0)
+		blocks = reader.strings("blocks", [])
+		for entry in blocks:
+			if not BLOCKS.has(entry):
+				reader.error("cannot block '%s'" % entry)
+		reader.finish()
+
+
+## One consequence of an action on each unit it reaches.
+class EffectDef:
+	var kind: String
+	## "physical" damage scales with attack and is reduced by defense and terrain.
+	## "magical" damage scales with magic and is reduced by resistance.
+	var school := ""
+	## Percentage of the actor's scaling stat. Healing always scales with magic.
+	var power := 0
+	## Replaces `power` against targets below half health, when above zero.
+	var wounded_power := 0
+	## Flat amount added on top.
+	var bonus := 0
+	var distance := 0
+	var status: StatusDef
+	var duration := 0
+
+	func _init(reader: Reader, statuses: Dictionary) -> void:
+		kind = reader.choice("type", EFFECTS)
+		match kind:
+			"damage":
+				school = reader.choice("school", SCHOOLS)
+				power = reader.integer("power", 0)
+				wounded_power = reader.integer("wounded_power", 0)
+				bonus = reader.integer("bonus", 0)
+			"heal":
+				power = reader.integer("power", 0)
+				bonus = reader.integer("bonus", 0)
+			"restore_sp":
+				bonus = reader.integer("bonus")
+			"push":
+				distance = reader.integer("distance")
+			"status":
+				var status_id := reader.choice("status", statuses.keys())
+				status = statuses.get(status_id)
+				duration = reader.integer("duration", status.duration if status else 1)
+		reader.finish()
+
+
+## Something a unit does with its action: a basic attack, a skill or an item.
+class ActionDef:
+	var id: String
+	## "attack", "skill" or "item". Silence only stops skills.
+	var kind := "skill"
+	var name: String
+	var description: String
+	var cost := 0
+	var target: String
+	## When set, the range is that of the actor's basic attack.
+	var uses_weapon_range := false
+	var min_range := 0
+	var max_range := 0
+	## Manhattan radius of the area around the chosen cell.
+	var radius := 0
+	var affects: String
+	var effects: Array[EffectDef] = []
+
+	func _init(action_id: String, reader: Reader, statuses: Dictionary, default_name: Variant = null) -> void:
+		id = action_id
+		name = reader.text("name", default_name)
+		description = reader.text("description", "")
+		cost = reader.integer("cost", 0)
+		target = reader.choice("target", TARGETS)
+		if target != "self":
+			_read_range(reader)
+		radius = reader.integer("radius", 0)
+		var natural := {"ally": "allies", "self": "allies"}
+		affects = reader.choice("affects", AFFECTS, natural.get(target, "enemies"))
+		for entry: Reader in reader.children("effects"):
+			effects.append(EffectDef.new(entry, statuses))
+		if effects.is_empty():
+			reader.error("an action needs at least one effect")
+		if radius > 0 and effects.any(func(effect: EffectDef) -> bool: return effect.kind == "push"):
+			reader.error("only single-target actions can push")
+		reader.finish()
+
+	func _read_range(reader: Reader) -> void:
+		if reader.has("range") and reader.is_text("range"):
+			uses_weapon_range = reader.choice("range", ["weapon"]) == "weapon"
+			return
+		var reach := reader.cell("range")
+		min_range = reach.x
+		max_range = reach.y
+		if min_range < 0 or max_range < min_range:
+			reader.error("'range' must be \"weapon\" or [min, max] with 0 <= min <= max")
+
+
+## Something that can be carried: worn as equipment, or used up in battle.
+class ItemDef:
+	var id: String
+	var name: String
+	var description: String
+	var slot: String
+	## Weapon or armour family, which classes are trained in.
+	var type := ""
+	## Shop price. Items without one are neither sold nor bought.
+	var price := 0
+	var modifiers := {}
+	## The basic attack made with this weapon.
+	var attack: ActionDef
+	## What using this consumable does.
+	var use: ActionDef
+
+	func _init(item_id: String, reader: Reader, statuses: Dictionary) -> void:
+		id = item_id
+		name = reader.text("name")
+		description = reader.text("description")
+		slot = reader.choice("slot", SLOTS)
+		price = reader.integer("price", 0)
+		match slot:
+			"weapon":
+				type = reader.text("type")
+				attack = _read_attack(reader, statuses)
+			"armor":
+				type = reader.text("type")
+			"consumable":
+				use = ActionDef.new(id, reader.child("use") as Reader, statuses, name)
+				use.kind = "item"
+		if slot != "consumable":
+			modifiers = reader.int_map("modifiers", STATS, {})
+		reader.finish()
+
+	## A weapon's attack is an ordinary action, so it shares all the rules.
+	func _read_attack(reader: Reader, statuses: Dictionary) -> ActionDef:
+		var reach := reader.cell("range")
+		if reach.x < 1 or reach.y < reach.x:
+			reader.error("a weapon's range must be [min, max] with 1 <= min <= max")
+		var effects := [{"type": "damage", "school": reader.choice("school", SCHOOLS), "power": 100}]
+		var on_hit := reader.choice("on_hit", [""] + statuses.keys(), "")
+		if on_hit != "":
+			effects.append({"type": "status", "status": on_hit})
+		var source := {"name": "Attack", "target": "enemy", "range": [reach.x, reach.y], "effects": effects}
+		var unused: Array[String] = []
+		var action := ActionDef.new("attack", Reader.new(source, "attack", unused), statuses)
+		action.kind = "attack"
+		return action
+
+
+class ClassDef:
+	var id: String
+	var name: String
+	var glyph: String
+	var description: String
+	var move_type: String
+	var base := {}
+	## Gain per level, in hundredths of a point.
+	var growth := {}
+	## Skills in the order learned, as {"skill": ActionDef, "level": int}.
+	var learnset: Array[Dictionary] = []
+	## Weapon and armour families this class can use.
+	var weapons: Array[String] = []
+	var armour: Array[String] = []
+	## Slot -> ItemDef worn unless a character says otherwise.
+	var equipment := {}
+	## How much opponents want this class gone, in percent.
+	var priority := 100
+	## How strongly a computer-controlled unit avoids danger, in percent.
+	var caution := 50
+
+	func _init(class_id: String, reader: Reader, skills: Dictionary, items: Dictionary) -> void:
+		id = class_id
+		name = reader.text("name")
+		glyph = reader.text("glyph")
+		description = reader.text("description")
+		move_type = reader.choice("move_type", MOVE_TYPES, "foot")
+		base = reader.int_map("base", STATS)
+		for stat: String in STATS:
+			if not base.has(stat):
+				reader.error("base stats need '%s'" % stat)
+		growth = reader.int_map("growth", STATS, {})
+		var levels := reader.int_map("skills", skills.keys(), {})
+		for skill_id: String in levels:
+			learnset.append({"skill": skills[skill_id], "level": levels[skill_id]})
+		weapons = reader.strings("weapons")
+		armour = reader.strings("armour", [])
+		equipment = read_equipment(reader.child("equipment") as Reader, items)
+		if not equipment.has("weapon"):
+			reader.error("every class needs a weapon")
+		priority = reader.integer("priority", 100)
+		caution = reader.integer("caution", 50)
+		reader.finish()
+
+	func can_equip(item: ItemDef) -> bool:
+		match item.slot:
+			"weapon":
+				return weapons.has(item.type)
+			"armor":
+				return armour.has(item.type)
+		return item.slot == "accessory"
+
+	## Reads {slot: item id}, checking that this class can wear each item.
+	func read_equipment(reader: Reader, items: Dictionary) -> Dictionary:
+		var result := {}
+		for slot in EQUIPMENT_SLOTS:
+			if not reader.has(slot):
+				continue
+			var item: ItemDef = items.get(reader.choice(slot, items.keys()))
+			if item == null:
+				continue
+			if item.slot != slot or not can_equip(item):
+				reader.error("a %s cannot use '%s' as %s" % [name, item.id, slot])
+			result[slot] = item
+		reader.finish()
+		return result
+
+	func stat_at(stat: String, level: int) -> int:
+		@warning_ignore("integer_division")
+		return base.get(stat, 0) + growth.get(stat, 0) * (level - 1) / 100

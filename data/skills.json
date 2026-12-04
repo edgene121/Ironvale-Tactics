@@ -1,0 +1,127 @@
+{
+	"power_strike": {
+		"name": "Power Strike", "description": "A heavy two-handed blow.",
+		"cost": 3, "target": "enemy", "range": "weapon",
+		"effects": [{"type": "damage", "school": "physical", "power": 150}]
+	},
+	"shield_wall": {
+		"name": "Shield Wall", "description": "Brace behind the shield until your next turn ends.",
+		"cost": 3, "target": "self",
+		"effects": [{"type": "status", "status": "guard"}]
+	},
+	"shove": {
+		"name": "Shove", "description": "Shield-bash a neighbour two cells back.",
+		"cost": 2, "target": "enemy", "range": [1, 1],
+		"effects": [{"type": "damage", "school": "physical", "power": 60}, {"type": "push", "distance": 2}]
+	},
+	"aimed_shot": {
+		"name": "Aimed Shot", "description": "A careful arrow with extra reach.",
+		"cost": 3, "target": "enemy", "range": [2, 4],
+		"effects": [{"type": "damage", "school": "physical", "power": 130, "bonus": 2}]
+	},
+	"pinning_shot": {
+		"name": "Pinning Shot", "description": "An arrow through the boot.",
+		"cost": 4, "target": "enemy", "range": "weapon",
+		"effects": [{"type": "damage", "school": "physical", "power": 80}, {"type": "status", "status": "rooted"}]
+	},
+	"volley": {
+		"name": "Volley", "description": "Arrows rain on an area. Allies are not spared.",
+		"cost": 6, "target": "cell", "range": [2, 4], "radius": 1, "affects": "all",
+		"effects": [{"type": "damage", "school": "physical", "power": 85}]
+	},
+	"finishing_blow": {
+		"name": "Finishing Blow", "description": "Devastating against foes below half health.",
+		"cost": 3, "target": "enemy", "range": "weapon",
+		"effects": [{"type": "damage", "school": "physical", "power": 90, "wounded_power": 200}]
+	},
+	"venom_blade": {
+		"name": "Venom Blade", "description": "A coated edge that keeps on hurting.",
+		"cost": 3, "target": "enemy", "range": "weapon",
+		"effects": [{"type": "damage", "school": "physical", "power": 90}, {"type": "status", "status": "poison"}]
+	},
+	"crippling_cut": {
+		"name": "Crippling Cut", "description": "Slash the sword arm.",
+		"cost": 4, "target": "enemy", "range": "weapon",
+		"effects": [{"type": "damage", "school": "physical", "power": 100}, {"type": "status", "status": "weakened"}]
+	},
+	"purify": {
+		"name": "Purify", "description": "Strip away ailments and restore a little health.",
+		"cost": 3, "target": "ally", "range": [0, 3],
+		"effects": [{"type": "cleanse"}, {"type": "heal", "power": 40}]
+	},
+	"blessing": {
+		"name": "Blessing", "description": "Fill an ally with courage.",
+		"cost": 4, "target": "ally", "range": [0, 3],
+		"effects": [{"type": "status", "status": "inspired"}]
+	},
+	"mend": {
+		"name": "Mend", "description": "Close an ally's wounds, or your own.",
+		"cost": 3, "target": "ally", "range": [0, 3],
+		"effects": [{"type": "heal", "power": 100, "bonus": 4}]
+	},
+	"sanctuary": {
+		"name": "Sanctuary", "description": "A wave of light heals every ally nearby.",
+		"cost": 8, "target": "self", "radius": 2,
+		"effects": [{"type": "heal", "power": 60, "bonus": 2}]
+	},
+	"firebolt": {
+		"name": "Firebolt", "description": "A dart of flame that armour cannot stop.",
+		"cost": 3, "target": "enemy", "range": [1, 3],
+		"effects": [{"type": "damage", "school": "magical", "power": 120, "bonus": 1}, {"type": "status", "status": "burn"}]
+	},
+	"frost_nova": {
+		"name": "Frost Nova", "description": "Ice erupts across an area, sparing allies.",
+		"cost": 6, "target": "cell", "range": [1, 3], "radius": 1,
+		"effects": [{"type": "damage", "school": "magical", "power": 80}, {"type": "status", "status": "slowed"}]
+	},
+	"thunderclap": {
+		"name": "Thunderclap", "description": "A bolt from a clear sky.",
+		"cost": 7, "target": "enemy", "range": [2, 4],
+		"effects": [{"type": "damage", "school": "magical", "power": 140}, {"type": "status", "status": "stunned"}]
+	},
+	"reckless_swing": {
+		"name": "Reckless Swing", "description": "All weight behind the axe.",
+		"cost": 4, "target": "enemy", "range": "weapon",
+		"effects": [{"type": "damage", "school": "physical", "power": 140}]
+	},
+	"war_cry": {
+		"name": "War Cry", "description": "A roar that stirs the blood of nearby friends.",
+		"cost": 4, "target": "self", "radius": 2,
+		"effects": [{"type": "status", "status": "inspired"}]
+	},
+	"hex": {
+		"name": "Hex", "description": "A curse that saps strength.",
+		"cost": 3, "target": "enemy", "range": [1, 3],
+		"effects": [{"type": "damage", "school": "magical", "power": 40}, {"type": "status", "status": "weakened"}]
+	},
+	"muting_curse": {
+		"name": "Muting Curse", "description": "Seals the tongue so that no art can be called.",
+		"cost": 4, "target": "enemy", "range": [1, 3],
+		"effects": [{"type": "status", "status": "silenced"}]
+	},
+	"dark_mend": {
+		"name": "Dark Mend", "description": "Bog magic knits flesh back together.",
+		"cost": 4, "target": "ally", "range": [0, 3],
+		"effects": [{"type": "heal", "power": 90, "bonus": 3}]
+	},
+	"miasma": {
+		"name": "Miasma", "description": "A foul cloud settles over an area.",
+		"cost": 6, "target": "cell", "range": [1, 3], "radius": 1,
+		"effects": [{"type": "damage", "school": "magical", "power": 50}, {"type": "status", "status": "poison"}]
+	},
+	"lunge": {
+		"name": "Lunge", "description": "A leaping bite.",
+		"cost": 3, "target": "enemy", "range": "weapon",
+		"effects": [{"type": "damage", "school": "physical", "power": 120}, {"type": "status", "status": "slowed"}]
+	},
+	"crushing_blow": {
+		"name": "Crushing Blow", "description": "A maul swing that sends its victim sprawling.",
+		"cost": 5, "target": "enemy", "range": [1, 1],
+		"effects": [{"type": "damage", "school": "physical", "power": 120}, {"type": "push", "distance": 1}]
+	},
+	"cleave": {
+		"name": "Cleave", "description": "A full circle of steel hitting every adjacent foe.",
+		"cost": 5, "target": "self", "radius": 1, "affects": "enemies",
+		"effects": [{"type": "damage", "school": "physical", "power": 100}]
+	}
+}

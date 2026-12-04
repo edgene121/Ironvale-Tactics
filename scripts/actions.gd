@@ -1,0 +1,189 @@
+extends RefCounted
+## What a unit can do with its action. Basic attacks and skills resolve here, so
+## previews, the AI and the real thing can never disagree.
+##
+## Every query takes the `origin` the actor would act from, which lets the AI
+## weigh a move before making it.
+
+const Battle := preload("res://scripts/battle.gd")
+const Defs := preload("res://scripts/data/defs.gd")
+const Grid := preload("res://scripts/battle_grid.gd")
+const Unit := preload("res://scripts/unit.gd")
+
+
+## Everything one action will do to one unit.
+class Outcome:
+	var unit: Unit
+	var damage := 0
+	var heal := 0
+	var sp := 0
+	## Status effects to apply, as the "status" EffectDefs of the action.
+	var inflicted: Array[Defs.EffectDef] = []
+	## Statuses to remove.
+	var cleansed: Array[Defs.StatusDef] = []
+	## Where the unit stands afterwards.
+	var cell: Vector2i
+	var pushed := false
+	var kills := false
+
+	func _init(target: Unit, position: Vector2i) -> void:
+		unit = target
+		cell = position
+
+
+static func range_of(actor: Unit, action: Defs.ActionDef) -> Vector2i:
+	if action.target == "self":
+		return Vector2i.ZERO
+	if action.uses_weapon_range:
+		return Vector2i(actor.min_range, actor.max_range)
+	return Vector2i(action.min_range, action.max_range)
+
+
+static func can_target(
+	battle: Battle, actor: Unit, action: Defs.ActionDef, origin: Vector2i, target: Vector2i
+) -> bool:
+	if not battle.grid.contains(target):
+		return false
+	var reach := range_of(actor, action)
+	var gap := Grid.distance(origin, target)
+	if gap < reach.x or gap > reach.y:
+		return false
+	match action.target:
+		"enemy":
+			var foe := _occupant(battle, actor, origin, target)
+			return foe != null and foe.team != actor.team
+		"ally":
+			var friend := _occupant(battle, actor, origin, target)
+			return friend != null and friend.team == actor.team
+		"self":
+			return not affected(battle, actor, action, origin, target).is_empty()
+	# An area aimed at a cell must catch someone besides the actor.
+	var caught := affected(battle, actor, action, origin, target)
+	return caught.any(func(unit: Unit) -> bool: return unit != actor)
+
+
+## Cells that may be chosen when `actor` acts from `origin`.
+static func target_cells(
+	battle: Battle, actor: Unit, action: Defs.ActionDef, origin: Vector2i
+) -> Array[Vector2i]:
+	var reach := range_of(actor, action)
+	var result: Array[Vector2i] = []
+	for cell in battle.grid.cells_within(origin, reach.x, reach.y):
+		if can_target(battle, actor, action, origin, cell):
+			result.append(cell)
+	return result
+
+
+## Units caught when the action is aimed at `target`.
+static func affected(
+	battle: Battle, actor: Unit, action: Defs.ActionDef, origin: Vector2i, target: Vector2i
+) -> Array[Unit]:
+	var result: Array[Unit] = []
+	for unit in battle.units:
+		if not unit.is_alive():
+			continue
+		var position := origin if unit == actor else unit.cell
+		if Grid.distance(position, target) > action.radius:
+			continue
+		var friendly := unit.team == actor.team
+		if action.affects == "all" or friendly == (action.affects == "allies"):
+			result.append(unit)
+	return result
+
+
+static func forecast(
+	battle: Battle, actor: Unit, action: Defs.ActionDef, origin: Vector2i, target: Vector2i
+) -> Array[Outcome]:
+	var result: Array[Outcome] = []
+	for unit in affected(battle, actor, action, origin, target):
+		var outcome := Outcome.new(unit, origin if unit == actor else unit.cell)
+		for effect in action.effects:
+			if outcome.kills:
+				break
+			_resolve(battle, actor, origin, outcome, effect)
+		result.append(outcome)
+	return result
+
+
+static func apply(battle: Battle, outcomes: Array[Outcome]) -> void:
+	for outcome in outcomes:
+		var unit := outcome.unit
+		for status in outcome.cleansed:
+			unit.remove_condition(status.id)
+		for effect in outcome.inflicted:
+			unit.add_condition(effect.status, effect.duration, unit.team == battle.active_team)
+		unit.take_damage(outcome.damage)
+		unit.heal(outcome.heal)
+		unit.restore_sp(outcome.sp)
+		if outcome.pushed:
+			unit.cell = outcome.cell
+
+
+static func _resolve(
+	battle: Battle, actor: Unit, origin: Vector2i, outcome: Outcome, effect: Defs.EffectDef
+) -> void:
+	var unit := outcome.unit
+	match effect.kind:
+		"damage":
+			outcome.damage += damage_of(battle, actor, outcome, effect)
+			outcome.kills = outcome.damage >= unit.hp
+			if outcome.kills:
+				outcome.inflicted.clear()
+		"heal":
+			@warning_ignore("integer_division")
+			var amount := effect.bonus + actor.magic * effect.power / 100
+			outcome.heal += mini(amount, unit.max_hp - unit.hp)
+		"restore_sp":
+			outcome.sp += mini(effect.bonus, unit.max_sp - unit.sp)
+		"push":
+			var landing := _push_destination(battle, actor, origin, outcome, effect.distance)
+			outcome.pushed = landing != outcome.cell
+			outcome.cell = landing
+		"status":
+			outcome.inflicted.append(effect)
+		"cleanse":
+			for condition in unit.conditions:
+				if condition.status.harmful:
+					outcome.cleansed.append(condition.status)
+
+
+## Damage one damage effect deals to the target described by `outcome`.
+static func damage_of(battle: Battle, actor: Unit, outcome: Outcome, effect: Defs.EffectDef) -> int:
+	var target := outcome.unit
+	var power := effect.power
+	if effect.wounded_power > 0 and target.hp * 2 < target.max_hp:
+		power = effect.wounded_power
+	var physical := effect.school == "physical"
+	var strength := actor.attack if physical else actor.magic
+	var protection := target.resistance
+	if physical:
+		protection = target.defense + battle.grid.defense_at(outcome.cell)
+	@warning_ignore("integer_division")
+	return maxi(effect.bonus + strength * power / 100 - protection, 1)
+
+
+## Slides the target directly away from `origin` until something stops it.
+static func _push_destination(
+	battle: Battle, actor: Unit, origin: Vector2i, outcome: Outcome, distance: int
+) -> Vector2i:
+	var offset := outcome.cell - origin
+	var direction := Vector2i(signi(offset.x), 0)
+	if absi(offset.y) > absi(offset.x):
+		direction = Vector2i(0, signi(offset.y))
+	var position := outcome.cell
+	for step in distance:
+		var next := position + direction
+		if not battle.grid.is_passable(next, outcome.unit.move_type):
+			break
+		if _occupant(battle, actor, origin, next) != null:
+			break
+		position = next
+	return position
+
+
+## Who stands on `cell`, supposing the actor has moved to `origin`.
+static func _occupant(battle: Battle, actor: Unit, origin: Vector2i, cell: Vector2i) -> Unit:
+	if cell == origin:
+		return actor
+	var unit := battle.unit_at(cell)
+	return null if unit == actor else unit

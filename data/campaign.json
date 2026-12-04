@@ -1,0 +1,18 @@
+{
+	"party": [
+		{"name": "Aldric", "class": "knight", "level": 2},
+		{"name": "Brenna", "class": "archer", "level": 2},
+		{"name": "Corin", "class": "rogue", "level": 2}
+	],
+	"gold": 150,
+	"inventory": {"potion": 3, "remedy": 1},
+	"shop": {
+		"potion": 0, "remedy": 0, "ether": 0, "war_tonic": 1, "fire_flask": 1, "great_potion": 2,
+		"iron_sword": 0, "knife": 0, "short_bow": 0, "oak_staff": 0, "ember_tome": 0,
+		"leather_vest": 0, "chain_mail": 0, "linen_robe": 0,
+		"vigour_charm": 1, "focus_ring": 1, "warding_amulet": 1,
+		"venom_dirk": 1, "steel_sword": 2, "long_bow": 2, "brigandine": 2, "warded_robe": 2, "sun_staff": 2,
+		"wardens_blade": 3, "storm_tome": 3, "plate_armour": 3, "march_boots": 3
+	},
+	"missions": ["ford", "marsh", "watchtower", "pass", "keep"]
+}

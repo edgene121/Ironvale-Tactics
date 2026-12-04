@@ -1,0 +1,106 @@
+extends RefCounted
+## Puts a number on what an action would achieve, measured roughly in hit points.
+
+const Actions := preload("res://scripts/actions.gd")
+const Battle := preload("res://scripts/battle.gd")
+const Defs := preload("res://scripts/data/defs.gd")
+const Grid := preload("res://scripts/battle_grid.gd")
+const ThreatMap := preload("res://scripts/ai/threat_map.gd")
+const Unit := preload("res://scripts/unit.gd")
+
+## Removing a unit from the fight is worth this much on top of the damage.
+const KILL_VALUE := 20.0
+const FRIENDLY_FIRE_WEIGHT := 1.6
+const SP_WEIGHT := 0.8
+const PUSH_WEIGHT := 2.0
+
+
+static func score(
+	battle: Battle, actor: Unit, action: Defs.ActionDef, origin: Vector2i, target: Vector2i,
+	threat: ThreatMap
+) -> float:
+	var total := -action.cost * SP_WEIGHT
+	for outcome in Actions.forecast(battle, actor, action, origin, target):
+		var friendly := outcome.unit.team == actor.team
+		var effect := _harm(outcome) * (-FRIENDLY_FIRE_WEIGHT if friendly else 1.0)
+		var help := _help(outcome)
+		if not outcome.kills:
+			effect += _status_swing(battle, outcome, friendly, threat)
+			effect += _push_value(battle, outcome) * (-1.0 if friendly else 1.0)
+		total += effect + (help if friendly else -help)
+	return total
+
+
+## Damage dealt, scaled by how much the opposing side relies on the victim.
+static func _harm(outcome: Actions.Outcome) -> float:
+	if outcome.damage <= 0:
+		return 0.0
+	var amount := float(mini(outcome.damage, outcome.unit.hp))
+	if outcome.kills:
+		amount += KILL_VALUE
+	return amount * outcome.unit.character.class_def.priority / 100.0
+
+
+## Healing matters more the closer the patient is to falling.
+static func _help(outcome: Actions.Outcome) -> float:
+	var unit := outcome.unit
+	var urgency := 2.0 - float(unit.hp) / unit.max_hp
+	return outcome.heal * urgency + outcome.sp * 0.5
+
+
+## Net gain from statuses applied and removed, positive when good for the actor's side.
+static func _status_swing(
+	battle: Battle, outcome: Actions.Outcome, friendly: bool, threat: ThreatMap
+) -> float:
+	var unit := outcome.unit
+	var swing := 0.0
+	for status in outcome.cleansed:
+		if friendly:
+			swing += status_weight(unit, status, unit.condition_of(status.id).turns)
+	for effect in outcome.inflicted:
+		var status := effect.status
+		if unit.condition_of(status.id) != null:
+			continue
+		var weight := status_weight(unit, status, effect.duration)
+		if not status.harmful and not _is_engaged(battle, unit, outcome.cell, threat):
+			weight = 0.0
+		# Harmful statuses are good against foes, helpful ones good on friends.
+		swing += weight if status.harmful != friendly else -weight
+	return swing
+
+
+## How much a status changes a unit's usefulness over `turns` turns.
+static func status_weight(unit: Unit, status: Defs.StatusDef, turns: int) -> float:
+	var strength := maxi(unit.attack, unit.magic)
+	var weight := absf(status.hp_per_turn) * turns
+	if status.blocks.has("act"):
+		weight += strength * turns
+	elif status.blocks.has("move"):
+		weight += (6.0 if unit.max_range == 1 else 2.0) * turns
+	elif status.blocks.has("skill") and not unit.skills().is_empty():
+		weight += 4.0 * turns
+	for stat: String in status.modifiers:
+		var change := absi(status.modifiers[stat])
+		# A bonus to a stat the unit does not fight with is worth nothing.
+		if (stat == "attack" or stat == "magic") and unit.stat(stat) < strength:
+			change = 0
+		weight += change * turns * 0.7
+	return weight
+
+
+## A buff is only worth casting on someone who is about to fight.
+static func _is_engaged(battle: Battle, unit: Unit, cell: Vector2i, threat: ThreatMap) -> bool:
+	if unit.team == battle.active_team and threat.expected_damage(unit, cell) > 0:
+		return true
+	var reach := unit.movement + unit.max_range
+	return battle.units.any(
+		func(other: Unit) -> bool:
+			return other.is_alive() and other.team != unit.team and Grid.distance(cell, other.cell) <= reach
+	)
+
+
+static func _push_value(battle: Battle, outcome: Actions.Outcome) -> float:
+	if not outcome.pushed:
+		return 0.0
+	var lost_cover := battle.grid.defense_at(outcome.unit.cell) - battle.grid.defense_at(outcome.cell)
+	return 1.0 + lost_cover * PUSH_WEIGHT

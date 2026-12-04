@@ -1,0 +1,211 @@
+extends Control
+## Draws the battlefield and reports what the mouse does on it. It knows nothing
+## of the rules beyond what it needs to show.
+
+const Battle := preload("res://scripts/battle.gd")
+const Unit := preload("res://scripts/unit.gd")
+const UiKit := preload("res://scripts/ui/ui_kit.gd")
+
+const NOWHERE := Vector2i(-1, -1)
+const MAX_TILE := 76
+## Cell tints by purpose, painted in this order.
+const MARK_COLORS := {
+	"reach": Color(1.0, 0.25, 0.2, 0.28),
+	"move": Color(0.2, 0.5, 1.0, 0.5),
+	"target": Color(1.0, 0.65, 0.1, 0.55),
+	"area": Color(1.0, 0.95, 0.4, 0.65),
+}
+## Ground threatened by the enemy under the pointer is boxed rather than tinted,
+## so that it stays readable over the other marks.
+const DANGER_COLOR := Color(1.0, 0.2, 0.15, 0.95)
+const TEAM_COLORS := [Color("3d7bd9"), Color("c4453c")]
+const FLOAT_SECONDS := 1.1
+
+signal cell_clicked(cell: Vector2i)
+## `NOWHERE` when the mouse leaves the map.
+signal cell_hovered(cell: Vector2i)
+signal back_requested
+
+
+## Text rising from a cell after something happened there.
+class Floater:
+	var cell: Vector2i
+	var text: String
+	var color: Color
+	var age := 0.0
+
+
+var battle: Battle
+## The unit ringed as selected or acting.
+var focus: Unit
+var hover := NOWHERE
+## Mark kind -> cells to tint.
+var marks := {}
+var _floaters: Array[Floater] = []
+
+
+func _init(shown: Battle) -> void:
+	battle = shown
+	size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	size_flags_vertical = Control.SIZE_EXPAND_FILL
+	clip_contents = true
+	mouse_exited.connect(_set_hover.bind(NOWHERE))
+	resized.connect(queue_redraw)
+
+
+func tile_size() -> int:
+	var fit := minf(size.x / battle.grid.width, size.y / battle.grid.height)
+	return clampi(int(fit), 8, MAX_TILE)
+
+
+## Top left corner of the map, which is centred in the view.
+func map_origin() -> Vector2:
+	var extent := Vector2(battle.grid.width, battle.grid.height) * tile_size()
+	return ((size - extent) / 2.0).floor()
+
+
+func cell_rect(cell: Vector2i) -> Rect2:
+	var tile := tile_size()
+	return Rect2(map_origin() + Vector2(cell) * tile, Vector2(tile, tile))
+
+
+func cell_at(point: Vector2) -> Vector2i:
+	var cell := Vector2i(((point - map_origin()) / tile_size()).floor())
+	return cell if battle.grid.contains(cell) else NOWHERE
+
+
+func add_floating_text(cell: Vector2i, text: String, color: Color) -> void:
+	var floater := Floater.new()
+	floater.cell = cell
+	floater.text = text
+	floater.color = color
+	# Later messages on the same cell queue up beneath earlier ones.
+	for other in _floaters:
+		if other.cell == cell:
+			floater.age = minf(floater.age, other.age - 0.25)
+	_floaters.append(floater)
+
+
+func _gui_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion:
+		_set_hover(cell_at(event.position))
+	elif event is InputEventMouseButton and event.pressed:
+		if event.button_index == MOUSE_BUTTON_LEFT and cell_at(event.position) != NOWHERE:
+			cell_clicked.emit(cell_at(event.position))
+			accept_event()
+		elif event.button_index == MOUSE_BUTTON_RIGHT:
+			back_requested.emit()
+			accept_event()
+
+
+func _set_hover(cell: Vector2i) -> void:
+	if cell != hover:
+		hover = cell
+		cell_hovered.emit(cell)
+		queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if _floaters.is_empty():
+		return
+	for floater in _floaters.duplicate():
+		floater.age += delta
+		if floater.age >= FLOAT_SECONDS:
+			_floaters.erase(floater)
+	queue_redraw()
+
+
+func _draw() -> void:
+	for y in battle.grid.height:
+		for x in battle.grid.width:
+			_draw_terrain(Vector2i(x, y))
+	for kind: String in MARK_COLORS:
+		for cell: Vector2i in marks.get(kind, []):
+			draw_rect(cell_rect(cell).grow(-1), MARK_COLORS[kind])
+	for cell: Vector2i in marks.get("danger", []):
+		draw_rect(cell_rect(cell).grow(-5), DANGER_COLOR, false, 2.0)
+	if battle.objective.kind == "reach":
+		draw_rect(cell_rect(battle.objective.cell).grow(-3), UiKit.ACCENT, false, 4.0)
+		_text(battle.objective.cell, "GOAL", 0.58, 12, UiKit.ACCENT)
+	if hover != NOWHERE:
+		draw_rect(cell_rect(hover).grow(-1), Color.WHITE, false, 2.0)
+	for unit in battle.units:
+		if unit.is_alive():
+			_draw_unit(unit)
+	for floater in _floaters:
+		if floater.age >= 0.0:
+			var rise := 0.45 - floater.age / FLOAT_SECONDS * 0.6
+			_text(floater.cell, floater.text, rise, 17, floater.color)
+
+
+func _draw_terrain(cell: Vector2i) -> void:
+	var terrain := battle.grid.terrain_at(cell)
+	var rect := cell_rect(cell).grow(-1)
+	draw_rect(rect, terrain.color)
+	var shade := terrain.color.darkened(0.3)
+	var light := terrain.color.lightened(0.3)
+	var at := func(x: float, y: float) -> Vector2: return rect.position + rect.size * Vector2(x, y)
+	match terrain.pattern:
+		"trees":
+			for spot: Vector2 in [Vector2(0.22, 0.2), Vector2(0.72, 0.28), Vector2(0.3, 0.68), Vector2(0.78, 0.74)]:
+				draw_colored_polygon(PackedVector2Array([
+					at.call(spot.x, spot.y - 0.16), at.call(spot.x + 0.14, spot.y + 0.1),
+					at.call(spot.x - 0.14, spot.y + 0.1),
+				]), shade)
+		"mound":
+			draw_arc(at.call(0.35, 0.7), rect.size.x * 0.24, PI, TAU, 12, light, 2.0)
+			draw_arc(at.call(0.7, 0.45), rect.size.x * 0.18, PI, TAU, 12, shade, 2.0)
+		"bricks":
+			for line: float in [0.33, 0.66]:
+				draw_line(at.call(0.0, line), at.call(1.0, line), shade, 2.0)
+			for joint: Vector2 in [Vector2(0.5, 0.0), Vector2(0.25, 0.33), Vector2(0.7, 0.66)]:
+				draw_line(at.call(joint.x, joint.y), at.call(joint.x, joint.y + 0.33), shade, 2.0)
+		"waves":
+			for line: float in [0.35, 0.7]:
+				draw_polyline(PackedVector2Array([
+					at.call(0.1, line), at.call(0.3, line - 0.08), at.call(0.5, line),
+					at.call(0.7, line - 0.08), at.call(0.9, line),
+				]), light, 2.0)
+		"reeds":
+			for blade: float in [0.2, 0.45, 0.75]:
+				draw_line(at.call(blade, 0.8), at.call(blade + 0.05, 0.55), light, 2.0)
+		"cross":
+			draw_line(at.call(0.5, 0.18), at.call(0.5, 0.82), light, 4.0)
+			draw_line(at.call(0.26, 0.38), at.call(0.74, 0.38), light, 4.0)
+
+
+func _draw_unit(unit: Unit) -> void:
+	var rect := cell_rect(unit.cell)
+	var tile := rect.size.x
+	var center := rect.get_center()
+	var color: Color = TEAM_COLORS[unit.team]
+	if unit.team == battle.active_team and unit.has_acted:
+		color = color.darkened(0.45)
+	if unit == focus:
+		draw_circle(center, tile * 0.4, Color.WHITE)
+	if unit.is_leader:
+		draw_circle(center, tile * 0.37, UiKit.ACCENT)
+	draw_circle(center, tile * 0.32, color)
+	_text(unit.cell, unit.character.class_def.glyph, 0.57, int(tile * 0.26), Color.WHITE)
+	var bar := Rect2(rect.position + Vector2(tile * 0.12, tile * 0.85), Vector2(tile * 0.76, maxf(tile * 0.09, 4.0)))
+	draw_rect(bar.grow(1), Color(0, 0, 0, 0.8))
+	var health := float(unit.hp) / unit.max_hp
+	var fill := UiKit.BAD.lerp(UiKit.GOOD, health)
+	draw_rect(Rect2(bar.position, Vector2(bar.size.x * health, bar.size.y)), fill)
+	var font := ThemeDB.fallback_font
+	var badge_width := tile * 0.31
+	for i in unit.conditions.size():
+		var status := unit.conditions[i].status
+		var corner := rect.position + Vector2(2 + (i % 3) * badge_width, 2 + floorf(i / 3.0) * 13)
+		draw_rect(Rect2(corner, Vector2(badge_width - 2, 12)), status.color)
+		draw_string(font, corner + Vector2(1, 10), status.badge, HORIZONTAL_ALIGNMENT_CENTER, badge_width - 4, 10)
+
+
+## Centred, outlined text at a fraction of the way down a cell.
+func _text(cell: Vector2i, text: String, height: float, font_size: int, color: Color) -> void:
+	var rect := cell_rect(cell)
+	var font := ThemeDB.fallback_font
+	var width := rect.size.x * 2.0
+	var at := rect.position + Vector2(-rect.size.x * 0.5, rect.size.y * height)
+	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, 4, Color(0, 0, 0, 0.8))
+	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, color)

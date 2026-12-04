@@ -1,0 +1,32 @@
+{
+	"name": "The Narrow Pass",
+	"briefing": "Word must reach Ironvale before the warlord closes the road. Only one of you needs to get through to the far end, but dawn will not wait.",
+	"map": [
+		"###hh####hh####",
+		"##h...##....###",
+		"#......#..f..##",
+		"..ff.......ff..",
+		"..f....##....f.",
+		"...f..###......",
+		"#.....h#..h..##",
+		"##..hh.....h###",
+		"####..#####.###"
+	],
+	"deployment": [[0, 4], [0, 3], [0, 5], [1, 4], [1, 3], [1, 5]],
+	"enemies": [
+		{"class": "raider", "level": 6, "at": [5, 3], "behavior": "guard"},
+		{"class": "warg", "level": 5, "at": [8, 7]},
+		{"class": "marksman", "level": 5, "at": [10, 2], "behavior": "hold"},
+		{"class": "marksman", "level": 5, "at": [10, 6], "behavior": "hold"},
+		{"class": "brute", "level": 6, "at": [11, 3], "behavior": "guard"},
+		{"class": "raider", "level": 6, "at": [12, 5], "behavior": "guard"},
+		{"class": "shaman", "level": 6, "at": [13, 3], "behavior": "guard"}
+	],
+	"reinforcements": [
+		{"turn": 5, "enemies": [
+			{"name": "Tail Warg", "class": "warg", "level": 5, "at": [0, 3]}
+		]}
+	],
+	"objective": {"type": "reach", "cell": [14, 4], "turn_limit": 14},
+	"reward": {"gold": 360, "items": {"march_boots": 1, "fire_flask": 2}}
+}

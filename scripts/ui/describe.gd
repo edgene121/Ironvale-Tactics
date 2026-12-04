@@ -1,0 +1,177 @@
+extends RefCounted
+## Turns rules and definitions into text for the player. Everything is derived
+## from the data, so descriptions cannot drift from behaviour.
+
+const Actions := preload("res://scripts/actions.gd")
+const Character := preload("res://scripts/character.gd")
+const Defs := preload("res://scripts/data/defs.gd")
+const MissionDef := preload("res://scripts/data/mission_def.gd")
+const SaveGame := preload("res://scripts/campaign/save_game.gd")
+const Unit := preload("res://scripts/unit.gd")
+
+const STAT_NAMES := {
+	"hp": "HP", "sp": "SP", "attack": "Attack", "magic": "Magic",
+	"defense": "Defense", "resistance": "Resist", "movement": "Move",
+}
+
+
+## "Attack +3, Move -1"
+static func modifiers(changes: Dictionary) -> String:
+	var parts: Array[String] = []
+	for stat in Defs.STATS:
+		if changes.get(stat, 0) != 0:
+			parts.append("%s %+d" % [STAT_NAMES[stat], changes[stat]])
+	return ", ".join(parts)
+
+
+static func span(low: int, high: int) -> String:
+	return str(low) if low == high else "%d-%d" % [low, high]
+
+
+static func effect(entry: Defs.EffectDef) -> String:
+	match entry.kind:
+		"damage":
+			var parts: Array[String] = []
+			if entry.power > 0:
+				parts.append("%d%% %s" % [entry.power, "attack" if entry.school == "physical" else "magic"])
+			if entry.bonus > 0:
+				parts.append(str(entry.bonus))
+			var text := "%s damage (%s)" % [entry.school.capitalize(), " + ".join(parts)]
+			if entry.wounded_power > 0:
+				text += ", %d%% below half health" % entry.wounded_power
+			return text
+		"heal":
+			if entry.power == 0:
+				return "Restores %d HP" % entry.bonus
+			var extra := " + %d" % entry.bonus if entry.bonus > 0 else ""
+			return "Heals %d%% of magic%s" % [entry.power, extra]
+		"restore_sp":
+			return "Restores %d SP" % entry.bonus
+		"push":
+			return "Pushes back %d" % entry.distance
+		"status":
+			return "%s for %d turn(s): %s" % [entry.status.name, entry.duration, entry.status.description]
+		"cleanse":
+			return "Cures ailments"
+	return entry.kind
+
+
+## A multi-line account of an action, with the range `actor` would have.
+static func action(entry: Defs.ActionDef, actor: Unit) -> String:
+	var lines: Array[String] = [entry.name]
+	if entry.description != "":
+		lines.append(entry.description)
+	var facts: Array[String] = []
+	if entry.target == "self":
+		facts.append("Centred on the user")
+	else:
+		var reach := Actions.range_of(actor, entry)
+		facts.append("Range " + span(reach.x, reach.y))
+	if entry.radius > 0:
+		var who: String = {"enemies": "foes", "allies": "allies", "all": "everyone"}[entry.affects]
+		facts.append("radius %d, hits %s" % [entry.radius, who])
+	if entry.cost > 0:
+		facts.append("%d SP" % entry.cost)
+	lines.append(", ".join(facts))
+	for part in entry.effects:
+		lines.append(effect(part))
+	return "\n".join(lines)
+
+
+static func item(entry: Defs.ItemDef) -> String:
+	var facts: Array[String] = []
+	if entry.attack != null:
+		var kind: String = entry.attack.effects[0].school
+		facts.append("%s %s, range %s" % [kind.capitalize(), entry.type, span(entry.attack.min_range, entry.attack.max_range)])
+		for part in entry.attack.effects.slice(1):
+			facts.append("inflicts " + part.status.name.to_lower())
+	elif entry.type != "":
+		facts.append(entry.type.capitalize() + " armour")
+	elif entry.slot == "accessory":
+		facts.append("Accessory")
+	if not entry.modifiers.is_empty():
+		facts.append(modifiers(entry.modifiers))
+	if entry.use != null:
+		return entry.description
+	return "%s. %s" % [", ".join(facts), entry.description]
+
+
+## What wearing `candidate` would change for this character.
+static func equip_difference(character: Character, candidate: Defs.ItemDef) -> String:
+	var changed: Character = character.clone()
+	changed.equipment[candidate.slot] = candidate
+	var difference := {}
+	for stat in Defs.STATS:
+		difference[stat] = changed.stat(stat) - character.stat(stat)
+	var text := modifiers(difference)
+	if candidate.attack != null:
+		var old := character.weapon().attack
+		var new := candidate.attack
+		if old.min_range != new.min_range or old.max_range != new.max_range:
+			text += ("; " if text != "" else "") + "range " + span(new.min_range, new.max_range)
+	return text if text != "" else "no stat change"
+
+
+static func outcome(result: Actions.Outcome) -> String:
+	var parts: Array[String] = []
+	if result.damage > 0:
+		parts.append("%d damage%s" % [result.damage, " - falls!" if result.kills else ""])
+	if result.heal > 0:
+		parts.append("heals %d" % result.heal)
+	if result.sp > 0:
+		parts.append("+%d SP" % result.sp)
+	if result.pushed:
+		parts.append("pushed")
+	for status in result.cleansed:
+		parts.append("cures " + status.name.to_lower())
+	for entry in result.inflicted:
+		parts.append(entry.status.name.to_lower())
+	return "%s: %s" % [result.unit.name, ", ".join(parts) if not parts.is_empty() else "no effect"]
+
+
+static func character_title(character: Character) -> String:
+	var title := "%s, level %d" % [character.name, character.level]
+	# Unnamed enemies are already called after their class.
+	if character.name.begins_with(character.class_def.name):
+		return title
+	return title + " " + character.class_def.name
+
+
+static func experience(character: Character) -> String:
+	if character.level >= Character.MAX_LEVEL:
+		return "XP: mastered"
+	return "XP %d/%d" % [character.xp, Character.XP_PER_LEVEL]
+
+
+## "Raider x3, Marksman x1"
+static func enemy_roster(mission: MissionDef) -> String:
+	var totals := {}
+	for spawn in mission.enemies:
+		var name := spawn.character.class_def.name
+		totals[name] = totals.get(name, 0) + 1
+	var parts: Array[String] = []
+	for name: String in totals:
+		parts.append("%s x%d" % [name, totals[name]])
+	return ", ".join(parts)
+
+
+static func stock(counts: Dictionary) -> String:
+	var parts: Array[String] = []
+	for entry: Defs.ItemDef in counts:
+		parts.append("%s x%d" % [entry.name, counts[entry]])
+	return ", ".join(parts)
+
+
+static func save(loaded: SaveGame.Loaded) -> String:
+	if not loaded.errors.is_empty():
+		return "Unreadable: " + loaded.errors[0]
+	var campaign := loaded.campaign
+	var where := "Campaign complete"
+	if not campaign.is_complete():
+		where = "Mission %d: %s" % [campaign.progress + 1, campaign.current_mission().name]
+	if loaded.battle != null:
+		where += " (turn %d)" % loaded.battle.turn
+	var bias: int = Time.get_time_zone_from_system()["bias"]
+	@warning_ignore("integer_division")
+	var local := loaded.saved_at / 1000 + bias * 60
+	return "%s\n%d gold - saved %s" % [where, campaign.gold, Time.get_datetime_string_from_unix_time(local, true)]

@@ -1,0 +1,39 @@
+{
+	"name": "Hold the Watchtower",
+	"briefing": "The beacon is lit and help is on the way, but so is the witch's whole warband. Keep the gaps in the old walls shut until the seventh turn has passed.",
+	"map": [
+		"f....ff....f",
+		"..h......h..",
+		".....#.#....",
+		"...###.###..",
+		"...#.....#..",
+		".....++.....",
+		"...#.....#..",
+		"...###.###..",
+		"..h......h..",
+		"f....ff....f"
+	],
+	"deployment": [[6, 4], [4, 5], [7, 5], [6, 6], [5, 4], [5, 6]],
+	"enemies": [
+		{"class": "raider", "level": 4, "at": [0, 5]},
+		{"class": "raider", "level": 4, "at": [11, 5]},
+		{"class": "marksman", "level": 4, "at": [6, 0]}
+	],
+	"reinforcements": [
+		{"turn": 2, "enemies": [
+			{"name": "Grey Warg", "class": "warg", "level": 4, "at": [6, 9]},
+			{"name": "Hill Marksman", "class": "marksman", "level": 4, "at": [11, 1]}
+		]},
+		{"turn": 4, "enemies": [
+			{"name": "Axeman", "class": "raider", "level": 4, "at": [6, 0]},
+			{"name": "Bog Witch", "class": "shaman", "level": 4, "at": [0, 8]},
+			{"name": "Black Warg", "class": "warg", "level": 4, "at": [11, 8]}
+		]},
+		{"turn": 6, "enemies": [
+			{"name": "Gatebreaker", "class": "brute", "level": 4, "at": [11, 5]},
+			{"name": "Straggler", "class": "raider", "level": 4, "at": [0, 1]}
+		]}
+	],
+	"objective": {"type": "survive", "turns": 7},
+	"reward": {"gold": 300, "items": {"great_potion": 2, "wardens_blade": 1}}
+}

@@ -1,0 +1,113 @@
+{
+	"knight": {
+		"name": "Knight", "glyph": "Kn",
+		"description": "Armoured front line. Holds ground and protects allies.",
+		"base": {"hp": 24, "sp": 8, "attack": 7, "magic": 0, "defense": 2, "resistance": 1, "movement": 4},
+		"growth": {"hp": 260, "sp": 50, "attack": 90, "defense": 60, "resistance": 20},
+		"weapons": ["sword"], "armour": ["heavy", "light"],
+		"equipment": {"weapon": "iron_sword", "armor": "chain_mail"},
+		"priority": 85, "caution": 25,
+		"skills": {"power_strike": 1, "shield_wall": 2, "shove": 4}
+	},
+	"archer": {
+		"name": "Archer", "glyph": "Ar",
+		"description": "Strikes from a distance but is frail up close.",
+		"base": {"hp": 16, "sp": 9, "attack": 6, "magic": 0, "defense": 0, "resistance": 2, "movement": 4},
+		"growth": {"hp": 180, "sp": 60, "attack": 100, "defense": 30, "resistance": 30},
+		"weapons": ["bow"], "armour": ["light"],
+		"equipment": {"weapon": "short_bow", "armor": "leather_vest"},
+		"priority": 110, "caution": 80,
+		"skills": {"aimed_shot": 1, "pinning_shot": 2, "volley": 4}
+	},
+	"rogue": {
+		"name": "Rogue", "glyph": "Rg",
+		"description": "Quick skirmisher who punishes weakened foes.",
+		"base": {"hp": 19, "sp": 8, "attack": 8, "magic": 0, "defense": 1, "resistance": 2, "movement": 5},
+		"growth": {"hp": 200, "sp": 60, "attack": 100, "defense": 40, "resistance": 30},
+		"weapons": ["dagger", "sword"], "armour": ["light"],
+		"equipment": {"weapon": "knife", "armor": "leather_vest"},
+		"priority": 100, "caution": 55,
+		"skills": {"finishing_blow": 1, "venom_blade": 2, "crippling_cut": 4}
+	},
+	"cleric": {
+		"name": "Cleric", "glyph": "Cl",
+		"description": "Keeps the company standing with healing and wards.",
+		"base": {"hp": 17, "sp": 14, "attack": 5, "magic": 6, "defense": 2, "resistance": 4, "movement": 4},
+		"growth": {"hp": 190, "sp": 120, "attack": 40, "magic": 90, "defense": 40, "resistance": 70},
+		"weapons": ["staff"], "armour": ["robe", "light"],
+		"equipment": {"weapon": "oak_staff", "armor": "linen_robe"},
+		"priority": 150, "caution": 90,
+		"skills": {"mend": 1, "purify": 2, "blessing": 3, "sanctuary": 5}
+	},
+	"mage": {
+		"name": "Mage", "glyph": "Mg",
+		"description": "Fragile caster whose spells ignore armour.",
+		"base": {"hp": 15, "sp": 15, "attack": 3, "magic": 7, "defense": 1, "resistance": 2, "movement": 4},
+		"growth": {"hp": 160, "sp": 120, "attack": 20, "magic": 110, "defense": 30, "resistance": 50},
+		"weapons": ["tome"], "armour": ["robe"],
+		"equipment": {"weapon": "ember_tome", "armor": "linen_robe"},
+		"priority": 140, "caution": 85,
+		"skills": {"firebolt": 1, "frost_nova": 3, "thunderclap": 5}
+	},
+	"raider": {
+		"name": "Raider", "glyph": "Rd",
+		"description": "Hill bandit with a hand axe.",
+		"base": {"hp": 18, "sp": 6, "attack": 6, "magic": 0, "defense": 2, "resistance": 1, "movement": 4},
+		"growth": {"hp": 220, "sp": 40, "attack": 90, "defense": 40, "resistance": 20},
+		"weapons": ["axe"], "armour": ["light"],
+		"equipment": {"weapon": "hand_axe"},
+		"priority": 100, "caution": 35,
+		"skills": {"reckless_swing": 2, "war_cry": 4}
+	},
+	"marksman": {
+		"name": "Marksman", "glyph": "Mk",
+		"description": "Bandit bowman who prefers soft targets.",
+		"base": {"hp": 14, "sp": 7, "attack": 5, "magic": 0, "defense": 1, "resistance": 1, "movement": 4},
+		"growth": {"hp": 170, "sp": 50, "attack": 90, "defense": 30, "resistance": 20},
+		"weapons": ["gut_bow"], "armour": ["light"],
+		"equipment": {"weapon": "gut_bow"},
+		"priority": 110, "caution": 75,
+		"skills": {"pinning_shot": 3}
+	},
+	"shaman": {
+		"name": "Shaman", "glyph": "Sh",
+		"description": "Marsh witch who poisons and mends.",
+		"base": {"hp": 15, "sp": 14, "attack": 3, "magic": 5, "defense": 1, "resistance": 5, "movement": 4},
+		"growth": {"hp": 170, "sp": 100, "attack": 20, "magic": 90, "defense": 30, "resistance": 60},
+		"weapons": ["charm"], "armour": ["robe"],
+		"equipment": {"weapon": "bone_charm"},
+		"priority": 140, "caution": 85,
+		"skills": {"dark_mend": 1, "hex": 1, "miasma": 3, "muting_curse": 4}
+	},
+	"warg": {
+		"name": "Warg", "glyph": "Wg",
+		"description": "Fast beast that runs freely through forest.",
+		"move_type": "beast",
+		"base": {"hp": 15, "sp": 6, "attack": 7, "magic": 0, "defense": 1, "resistance": 1, "movement": 6},
+		"growth": {"hp": 180, "sp": 40, "attack": 90, "defense": 30, "resistance": 20},
+		"weapons": ["fang"], "armour": [],
+		"equipment": {"weapon": "fangs"},
+		"priority": 90, "caution": 25,
+		"skills": {"lunge": 2}
+	},
+	"brute": {
+		"name": "Brute", "glyph": "Bt",
+		"description": "Huge and slow, with a maul that leaves foes reeling.",
+		"base": {"hp": 30, "sp": 8, "attack": 8, "magic": 0, "defense": 3, "resistance": 0, "movement": 3},
+		"growth": {"hp": 300, "sp": 50, "attack": 100, "defense": 50, "resistance": 10},
+		"weapons": ["maul"], "armour": ["heavy", "light"],
+		"equipment": {"weapon": "maul"},
+		"priority": 90, "caution": 15,
+		"skills": {"crushing_blow": 1}
+	},
+	"warlord": {
+		"name": "Warlord", "glyph": "WL",
+		"description": "Master of the keep. Deadly alone, worse with company.",
+		"base": {"hp": 46, "sp": 16, "attack": 8, "magic": 0, "defense": 2, "resistance": 4, "movement": 4},
+		"growth": {"hp": 340, "sp": 80, "attack": 100, "defense": 50, "resistance": 40},
+		"weapons": ["greatsword"], "armour": ["heavy"],
+		"equipment": {"weapon": "gorraks_edge", "armor": "chain_mail"},
+		"priority": 160, "caution": 20,
+		"skills": {"cleave": 1, "crushing_blow": 1, "war_cry": 1}
+	}
+}
