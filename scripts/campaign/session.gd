@@ -51,13 +51,15 @@ func rematch(battle: Battle) -> Battle:
 
 ## Settles a decided battle. A defeat leaves the company as it was beforehand.
 func finish_mission(battle: Battle) -> Campaign.Report:
+	var report: Campaign.Report
 	if battle.mission_id == "":
-		var outcome := skirmish.finish(battle)
+		report = skirmish.finish(battle)
 		if skirmish.company == campaign:
 			autosave()
-		return outcome
-	var report := campaign.finish(battle)
-	autosave()
+	else:
+		report = campaign.finish(battle)
+		autosave()
+	report.record = battle.record
 	return report
 
 

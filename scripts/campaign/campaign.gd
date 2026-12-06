@@ -2,6 +2,7 @@ extends RefCounted
 ## The company's progress between battles.
 
 const Battle := preload("res://scripts/battle.gd")
+const BattleLog := preload("res://scripts/battle_log.gd")
 const Bonds := preload("res://scripts/bonds.gd")
 const Character := preload("res://scripts/character.gd")
 const Defs := preload("res://scripts/data/defs.gd")
@@ -33,6 +34,8 @@ class Report:
 	var materials := {}
 	## Set for a skirmish, which does not advance the campaign.
 	var skirmish := false
+	## How the battle went, for its report and replay; set by the session.
+	var record: BattleLog
 
 
 var data: GameData

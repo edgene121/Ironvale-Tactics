@@ -24,6 +24,14 @@ func _init(rows: PackedStringArray, terrain_table: Dictionary) -> void:
 		assert(row.length() == width, "All map rows must have the same length")
 
 
+
+## An independent copy, cracks included.
+func copy() -> RefCounted:
+	var result: RefCounted = get_script().new(_rows, _terrain)
+	result._wear = _wear.duplicate()
+	return result
+
+
 func contains(cell: Vector2i) -> bool:
 	return cell.x >= 0 and cell.y >= 0 and cell.x < width and cell.y < height
 

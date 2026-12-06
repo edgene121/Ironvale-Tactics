@@ -44,6 +44,8 @@ var battle: Battle
 ## The unit ringed as selected or acting.
 var focus: Unit
 var hover := NOWHERE
+## Draws every unit and no fog, for replays.
+var show_everything := false
 ## Mark kind -> cells to tint.
 var marks := {}
 var _floaters: Array[Floater] = []
@@ -137,7 +139,7 @@ func _draw() -> void:
 		draw_rect(cell_rect(hover).grow(-1), Color.WHITE, false, 2.0)
 	_draw_bonds()
 	for unit in battle.units:
-		if unit.is_alive() and battle.can_see(Unit.Team.PLAYER, unit):
+		if unit.is_alive() and (show_everything or battle.can_see(Unit.Team.PLAYER, unit)):
 			_draw_unit(unit)
 	for floater in _floaters:
 		if floater.age >= 0.0:
@@ -275,7 +277,7 @@ func _draw_field() -> void:
 	if field.weather != null and field.weather.tint.a > 0.0:
 		var extent := Vector2(battle.grid.width, battle.grid.height) * tile_size()
 		draw_rect(Rect2(map_origin(), extent), field.weather.tint)
-	if field.sight() > 0:
+	if field.sight() > 0 and not show_everything:
 		for y in battle.grid.height:
 			for x in battle.grid.width:
 				if not battle.sees_cell(Unit.Team.PLAYER, Vector2i(x, y)):

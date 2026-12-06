@@ -6,6 +6,7 @@ const BattleScreen := preload("res://scripts/ui/battle_screen.gd")
 const CampScreen := preload("res://scripts/ui/camp_screen.gd")
 const CampaignScreen := preload("res://scripts/ui/campaign_screen.gd")
 const CompanyScreen := preload("res://scripts/ui/company_screen.gd")
+const ReplayScreen := preload("res://scripts/ui/replay_screen.gd")
 const ResultScreen := preload("res://scripts/ui/result_screen.gd")
 const ShopScreen := preload("res://scripts/ui/shop_screen.gd")
 const SkirmishScreen := preload("res://scripts/ui/skirmish_screen.gd")
@@ -242,6 +243,37 @@ func test_victory_leads_to_the_next_mission() -> void:
 	await press("Begin mission")
 	equal((main.screen as BattleScreen).battle.mission_id, "marsh", "second map")
 
+
+
+func test_the_report_and_replay_of_a_won_battle() -> void:
+	var screen: BattleScreen = await start_battle()
+	var hero := screen.battle.units[0]
+	var enemies := screen.battle.living(Unit.Team.ENEMY)
+	for foe in enemies.slice(1):
+		foe.hp = 0
+	enemies[0].cell = hero.cell + Vector2i.RIGHT
+	enemies[0].hp = 1
+	await key(KEY_ESCAPE)
+	await press("Turn log")
+	check(labels(screen.modal).contains("Nothing has happened yet."), "an empty log")
+	await press("Close")
+	await mouse(hero.cell)
+	await mouse(enemies[0].cell)
+	await press("Continue")
+	var text := labels(main.screen)
+	check(text.contains("Battle report"), "a report")
+	check(text.contains("Most valuable: Aldric: 1 damage, 1 kill"), "the knight did it")
+	await press("Watch replay")
+	check(main.screen is ReplayScreen, "the replay")
+	var replay: Variant = main.screen.replay
+	check(not replay.battle.is_over(), "from before the blow")
+	await press("Step")
+	check(replay.battle.is_over(), "the blow lands again")
+	check(labels(main.screen).contains("Aldric hits"), "and is logged")
+	await press("Restart")
+	equal(main.screen.replay.next, 0, "back to the start")
+	await press("Back")
+	check(main.screen is ResultScreen, "back to the results")
 
 func test_defeat_offers_another_try() -> void:
 	var screen: BattleScreen = await start_battle()

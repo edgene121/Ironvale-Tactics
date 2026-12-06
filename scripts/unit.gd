@@ -123,6 +123,27 @@ func can_ride() -> bool:
 func is_flying() -> bool:
 	return move_type == Defs.FLYING
 
+
+## An independent copy for a copied battle. The summoner is left for the
+## battle to link, since it is another unit.
+func copy() -> RefCounted:
+	var result: RefCounted = get_script().new(character.clone(), team, cell)
+	result.hp = hp
+	result.sp = sp
+	for condition in conditions:
+		var again := Condition.new(condition.status, condition.turns, condition.fresh)
+		result.conditions.append(again)
+	result.has_moved = has_moved
+	result.move_origin = move_origin
+	result.has_acted = has_acted
+	result.behavior = behavior
+	result.alerted = alerted
+	result.is_leader = is_leader
+	result.mounted = mounted
+	for phase in phases:
+		result.phases.append(Phase.new(phase.character.clone(), phase.announcement))
+	return result
+
 func is_alive() -> bool:
 	return hp > 0
 

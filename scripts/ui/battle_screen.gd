@@ -11,6 +11,7 @@ const Describe := preload("res://scripts/ui/describe.gd")
 const EnemyAI := preload("res://scripts/enemy_ai.gd")
 const HelpDialog := preload("res://scripts/ui/help_dialog.gd")
 const ThreatMap := preload("res://scripts/ai/threat_map.gd")
+const TurnLogDialog := preload("res://scripts/ui/turn_log_dialog.gd")
 const Field := preload("res://scripts/field.gd")
 const Unit := preload("res://scripts/unit.gd")
 
@@ -278,6 +279,7 @@ func open_menu() -> void:
 	UiKit.add_all(dialog.body, [
 		save,
 		UiKit.button("Load game", open_load_dialog),
+		UiKit.button("Turn log", func() -> void: open(TurnLogDialog.new(battle.record))),
 		UiKit.button("How to play", func() -> void: open(HelpDialog.new())),
 		restart,
 		UiKit.button("Main menu", _ask_quit),

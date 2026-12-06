@@ -3,6 +3,9 @@ extends "res://scripts/ui/screen.gd"
 
 const Campaign := preload("res://scripts/campaign/campaign.gd")
 const Describe := preload("res://scripts/ui/describe.gd")
+const Unit := preload("res://scripts/unit.gd")
+
+const REPORT_COLUMNS := ["", "Damage", "Taken", "Healing", "Kills", "Falls"]
 
 var report: Campaign.Report
 
@@ -35,6 +38,10 @@ func _ready() -> void:
 			UiKit.button("Try again", func() -> void: go("battle", session.campaign.create_battle())),
 			UiKit.button("Back to camp", go.bind("campaign")),
 		])
+	if report.record != null:
+		_describe_battle(summary)
+		if report.record.start != null:
+			actions.add_child(UiKit.button("Watch replay", go.bind("replay", report)))
 	content.add_child(actions)
 
 
@@ -98,3 +105,28 @@ func _describe_skirmish(summary: VBoxContainer, actions: HBoxContainer) -> void:
 		UiKit.button("New skirmish", go.bind("skirmish", back)),
 		UiKit.button("Back to camp" if back == "campaign" else "Main menu", go.bind(back)),
 	])
+
+
+## The battle report: the most valuable hero and foe, and what each hero did.
+func _describe_battle(summary: VBoxContainer) -> void:
+	var record := report.record
+	var heroes := record.standings(Unit.Team.PLAYER)
+	if heroes.is_empty():
+		return
+	summary.add_child(HSeparator.new())
+	summary.add_child(UiKit.label("Battle report", UiKit.ACCENT))
+	var best := record.most_valuable(Unit.Team.PLAYER)
+	if best != null:
+		summary.add_child(UiKit.paragraph("Most valuable: " + Describe.tally(best), UiKit.GOOD))
+	var foe := record.most_valuable(Unit.Team.ENEMY)
+	if foe != null:
+		summary.add_child(UiKit.paragraph("Fiercest foe: " + Describe.tally(foe), UiKit.BAD))
+	var table := GridContainer.new()
+	table.columns = REPORT_COLUMNS.size()
+	table.add_theme_constant_override("h_separation", 18)
+	for heading: String in REPORT_COLUMNS:
+		table.add_child(UiKit.label(heading, UiKit.MUTED, UiKit.SMALL_SIZE))
+	for hero in heroes:
+		for value: Variant in [hero.name, hero.damage_dealt, hero.damage_taken, hero.healing, hero.kills, hero.falls]:
+			table.add_child(UiKit.label(str(value), UiKit.TEXT, UiKit.SMALL_SIZE))
+	summary.add_child(table)

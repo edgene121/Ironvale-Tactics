@@ -3,6 +3,7 @@ extends RefCounted
 ## from the data, so descriptions cannot drift from behaviour.
 
 const Actions := preload("res://scripts/actions.gd")
+const BattleLog := preload("res://scripts/battle_log.gd")
 const CampRules := preload("res://scripts/data/camp_rules.gd")
 const Character := preload("res://scripts/character.gd")
 const Defs := preload("res://scripts/data/defs.gd")
@@ -137,6 +138,20 @@ static func recipe_cost(recipe: CampRules.Recipe) -> String:
 	for material: Defs.ItemDef in recipe.materials:
 		parts.append("%d %s" % [recipe.materials[material], material.name.to_lower()])
 	return ", ".join(parts)
+
+
+## "Brenna: 42 damage, 3 kills" for a unit's part in a battle.
+static func tally(entry: BattleLog.Tally) -> String:
+	var parts: Array[String] = []
+	if entry.damage_dealt > 0:
+		parts.append("%d damage" % entry.damage_dealt)
+	if entry.healing > 0:
+		parts.append("%d healed" % entry.healing)
+	if entry.kills > 0:
+		parts.append("%d %s" % [entry.kills, "kill" if entry.kills == 1 else "kills"])
+	if entry.statuses > 0:
+		parts.append("%d %s" % [entry.statuses, "status" if entry.statuses == 1 else "statuses"])
+	return "%s: %s" % [entry.name, ", ".join(parts) if not parts.is_empty() else "held the line"]
 
 ## What wearing `candidate` would change for this character.
 static func equip_difference(character: Character, candidate: Defs.ItemDef) -> String:

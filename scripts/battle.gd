@@ -3,6 +3,7 @@ extends RefCounted
 ## Holds no scene nodes, so it can be tested headlessly.
 
 const Actions := preload("res://scripts/actions.gd")
+const BattleLog := preload("res://scripts/battle_log.gd")
 const Bonds := preload("res://scripts/bonds.gd")
 const Character := preload("res://scripts/character.gd")
 const Defs := preload("res://scripts/data/defs.gd")
@@ -46,11 +47,14 @@ var bonds := Bonds.new(null)
 var waves: Array[Wave] = []
 var active_team: Unit.Team = Unit.Team.PLAYER
 var turn := 1
+## Orders, words and tallies, for the replay and the report.
+var record := BattleLog.new()
 
 
 func _init(battle_grid: Grid) -> void:
 	grid = battle_grid
 	field = Field.new(grid)
+	message.connect(_log_message)
 
 
 func add_unit(unit: Unit) -> void:
@@ -135,6 +139,8 @@ func destinations(unit: Unit) -> Array[Vector2i]:
 func move(unit: Unit, target: Vector2i) -> bool:
 	if not _can_command(unit) or not destinations(unit).has(target):
 		return false
+	_order(BattleLog.Command.new("move", units.find(unit), target))
+	unit_tally(unit).distance += Grid.distance(unit.cell, target)
 	unit.move_origin = unit.cell
 	unit.cell = target
 	unit.has_moved = true
@@ -149,6 +155,8 @@ func can_undo_move(unit: Unit) -> bool:
 func undo_move(unit: Unit) -> bool:
 	if not can_undo_move(unit):
 		return false
+	_order(BattleLog.Command.new("undo", units.find(unit)))
+	unit_tally(unit).distance -= Grid.distance(unit.cell, unit.move_origin)
 	unit.cell = unit.move_origin
 	unit.has_moved = false
 	return true
@@ -182,6 +190,7 @@ func can_use(actor: Unit, action: Defs.ActionDef, target: Vector2i) -> bool:
 func use(actor: Unit, action: Defs.ActionDef, target: Vector2i) -> bool:
 	if not can_use(actor, action, target):
 		return false
+	_order(BattleLog.Command.new("use", units.find(actor), target, action.id))
 	var outcomes := Actions.forecast(self, actor, action, actor.cell, target)
 	actor.sp -= action.cost
 	actor.has_acted = true
@@ -189,6 +198,7 @@ func use(actor: Unit, action: Defs.ActionDef, target: Vector2i) -> bool:
 		inventory.remove(inventory.item_for(action))
 	if action.kind != "attack":
 		message.emit("%s uses %s" % [actor.name, action.name])
+	_tally_outcomes(actor, outcomes)
 	Actions.apply(self, outcomes)
 	for outcome in outcomes:
 		_report(actor, outcome)
@@ -253,6 +263,7 @@ func attack(attacker: Unit, target: Unit) -> bool:
 
 func wait(unit: Unit) -> void:
 	if _can_command(unit):
+		_order(BattleLog.Command.new("wait", units.find(unit)))
 		unit.has_acted = true
 
 
@@ -270,6 +281,7 @@ func can_switch_mount(unit: Unit) -> bool:
 func switch_mount(unit: Unit) -> bool:
 	if not can_switch_mount(unit):
 		return false
+	_order(BattleLog.Command.new("mount", units.find(unit)))
 	var ride := unit.character.class_def.mount
 	unit.mounted = not unit.mounted
 	unit.has_acted = true
@@ -289,6 +301,7 @@ func cover(unit: Unit, cell: Vector2i) -> int:
 func end_turn() -> void:
 	if is_over():
 		return
+	_order(BattleLog.Command.new("end_turn"))
 	# Ending the turn is the same as telling every remaining unit to wait.
 	for unit in living(active_team):
 		unit.has_acted = true
@@ -345,6 +358,7 @@ func _begin_turn(unit: Unit) -> void:
 	unit.reset_turn()
 	unit.restore_sp(SP_PER_TURN)
 	if field.is_burning(unit.cell) and not unit.is_flying():
+		_tally_harm(unit, Field.FIRE_DAMAGE)
 		unit.take_damage(Field.FIRE_DAMAGE)
 		unit_affected.emit(unit.cell, "damage", "-%d" % Field.FIRE_DAMAGE)
 		message.emit("%s is caught in the flames" % unit.name)
@@ -365,6 +379,7 @@ func _begin_turn(unit: Unit) -> void:
 			unit.heal(change)
 			unit_affected.emit(unit.cell, "heal", "+%d" % change)
 		else:
+			_tally_harm(unit, -change)
 			unit.take_damage(-change)
 			unit_affected.emit(unit.cell, "damage", "-%d" % -change)
 			message.emit("%s suffers %d from being %s" % [unit.name, -change, condition.status.name.to_lower()])
@@ -496,3 +511,76 @@ func _set_alight(actor: Unit, action: Defs.ActionDef, target: Vector2i) -> void:
 	for cell in field.ignite(grid.cells_within(centre, 0, action.radius)):
 		unit_affected.emit(cell, "status", "Fire")
 		message.emit("The %s at %s catches fire" % [grid.terrain_at(cell).name.to_lower(), cell])
+
+
+## A copy of the battle as it stands, sharing nothing that changes, which a
+## replay starts from.
+func snapshot() -> RefCounted:
+	var copy: RefCounted = get_script().new(grid.copy())
+	copy.field.weather = field.weather
+	copy.field.fires = field.fires.duplicate()
+	copy.objective = objective
+	copy.mission_id = mission_id
+	copy.inventory = inventory.clone()
+	copy.bonds = bonds.clone()
+	copy.active_team = active_team
+	copy.turn = turn
+	for unit in units:
+		copy.units.append(unit.copy())
+	for i in units.size():
+		if units[i].summoner != null:
+			copy.units[i].summoner = copy.units[units.find(units[i].summoner)]
+	for wave in waves:
+		var again := Wave.new(wave.turn)
+		for unit in wave.units:
+			again.units.append(unit.copy())
+		copy.waves.append(again)
+	return copy
+
+
+## The tally of `unit` in the battle record.
+func unit_tally(unit: Unit) -> BattleLog.Tally:
+	return record.tally(units.find(unit), unit.name, unit.team)
+
+
+## Notes an order before it changes anything, so the record knows the state
+## the first one was given in.
+func _order(command: BattleLog.Command) -> void:
+	if record.start == null:
+		record.start = snapshot()
+	record.add_command(command)
+
+
+func _log_message(text: String) -> void:
+	record.add_line(turn, active_team, text)
+
+
+## Called before the outcomes are applied, so that overkill is not counted.
+func _tally_outcomes(actor: Unit, outcomes: Array[Actions.Outcome]) -> void:
+	var mine := unit_tally(actor)
+	mine.actions += 1
+	for outcome in outcomes:
+		var theirs := unit_tally(outcome.unit)
+		var friendly := outcome.unit.team == actor.team
+		if outcome.damage > 0:
+			var dealt := mini(outcome.damage, outcome.unit.hp)
+			theirs.damage_taken += dealt
+			if not friendly:
+				mine.damage_dealt += dealt
+		mine.healing += outcome.heal + outcome.drained
+		if outcome.kills:
+			theirs.falls += 1
+			if not friendly:
+				mine.kills += 1
+		for effect in outcome.inflicted:
+			if effect.status.harmful != friendly:
+				mine.statuses += 1
+
+
+## Damage about to be taken outside anyone's action, from fire or a
+## lingering ailment.
+func _tally_harm(unit: Unit, amount: int) -> void:
+	var harmed := unit_tally(unit)
+	harmed.damage_taken += mini(amount, unit.hp)
+	if amount >= unit.hp:
+		harmed.falls += 1
