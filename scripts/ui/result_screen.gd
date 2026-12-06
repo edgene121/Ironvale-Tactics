@@ -21,7 +21,9 @@ func _ready() -> void:
 	content.add_child(frame)
 	var actions := UiKit.row()
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
-	if report.victory:
+	if report.skirmish:
+		_describe_skirmish(summary, actions)
+	elif report.victory:
 		_describe_victory(summary)
 		actions.add_child(UiKit.button("Continue", go.bind("campaign")))
 	else:
@@ -50,3 +52,42 @@ func _describe_victory(summary: VBoxContainer) -> void:
 			var names := advance.learned.map(func(skill: Variant) -> String: return skill.name)
 			text += " and learned " + ", ".join(PackedStringArray(names))
 		summary.add_child(UiKit.paragraph(text + "."))
+	_describe_growth(summary)
+
+
+## Bonds that deepened and heroes who can now be promoted.
+func _describe_growth(summary: VBoxContainer) -> void:
+	var bonds := session.campaign.bonds if not report.skirmish else session.skirmish.company.bonds
+	for milestone in report.milestones:
+		summary.add_child(UiKit.paragraph(
+			"%s and %s reached bond rank %s and have something to say in camp."
+			% [milestone.first, milestone.second, bonds.rank_name(milestone.rank)], UiKit.GOOD
+		))
+	for hero in report.promotable:
+		summary.add_child(UiKit.paragraph("%s can be promoted from the company screen." % hero, UiKit.GOOD))
+
+
+func _describe_skirmish(summary: VBoxContainer, actions: HBoxContainer) -> void:
+	var plan := session.skirmish
+	if report.victory:
+		summary.add_child(UiKit.label("Skirmish won!", UiKit.ACCENT, UiKit.TITLE_SIZE))
+		if plan.practice:
+			summary.add_child(UiKit.paragraph("A practice fight: nothing is kept.", UiKit.MUTED))
+		else:
+			summary.add_child(UiKit.paragraph("%d gold earned" % report.gold, UiKit.GOOD))
+			for advance in report.advances:
+				summary.add_child(UiKit.paragraph(
+					"%s rose from level %d to %d." % [advance.name, advance.from_level, advance.to_level]
+				))
+			_describe_growth(summary)
+	else:
+		UiKit.add_all(summary, [
+			UiKit.label("Defeat", UiKit.BAD, UiKit.TITLE_SIZE),
+			UiKit.paragraph("The company falls back. Nothing from this skirmish is kept."),
+		])
+	var back := "campaign" if session.campaign != null and not plan.practice else "title"
+	UiKit.add_all(actions, [
+		UiKit.button("Fight again", func() -> void: go("battle", plan.create_battle())),
+		UiKit.button("New skirmish", go.bind("skirmish", back)),
+		UiKit.button("Back to camp" if back == "campaign" else "Main menu", go.bind(back)),
+	])

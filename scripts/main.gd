@@ -10,6 +10,7 @@ const SaveGame := preload("res://scripts/campaign/save_game.gd")
 const Screen := preload("res://scripts/ui/screen.gd")
 const Session := preload("res://scripts/campaign/session.gd")
 const ShopScreen := preload("res://scripts/ui/shop_screen.gd")
+const SkirmishScreen := preload("res://scripts/ui/skirmish_screen.gd")
 const TitleScreen := preload("res://scripts/ui/title_screen.gd")
 const UiKit := preload("res://scripts/ui/ui_kit.gd")
 
@@ -50,6 +51,8 @@ func show_screen(destination: String, payload: Variant = null) -> void:
 			next = BattleScreen.new(session, payload)
 		"result":
 			next = ResultScreen.new(session, payload)
+		"skirmish":
+			next = SkirmishScreen.new(session, payload)
 		"quit":
 			get_tree().quit()
 			return

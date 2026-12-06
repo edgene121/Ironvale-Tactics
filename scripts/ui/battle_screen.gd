@@ -18,7 +18,7 @@ enum Phase { PLAYER, ENEMY, DONE }
 const ENEMY_STEP_SECONDS := 0.55
 const FLOAT_COLORS := {
 	"damage": Color("ff8578"), "heal": Color("8df09b"), "sp": Color("8cc8ff"),
-	"status": Color("f0d27a"), "level": Color("ffe066"),
+	"status": Color("f0d27a"), "level": Color("ffe066"), "bond": Color("f2a6d8"),
 }
 
 var battle: Battle
@@ -285,7 +285,7 @@ func ask_restart() -> void:
 		return
 	confirm(
 		"Restart mission", "The battle starts over with the company as it entered.", "Restart",
-		func() -> void: go("battle", session.campaign.create_battle())
+		func() -> void: go("battle", session.rematch(battle))
 	)
 
 
@@ -342,6 +342,8 @@ func refresh() -> void:
 	if battle.objective.turn_limit > 0:
 		turns += " of %d" % battle.objective.turn_limit
 	var mission: Variant = session.data.missions.get(battle.mission_id)
+	if battle.mission_id == "" and session.skirmish != null:
+		mission = session.skirmish.mission
 	var title: String = mission.name if mission != null else "Skirmish"
 	_headline.text = "%s  |  %s  |  %s" % [title, turns, battle.objective.describe()]
 	_end_turn_button.disabled = phase != Phase.PLAYER
@@ -355,7 +357,8 @@ func refresh() -> void:
 func _show_pointer() -> void:
 	var hovered: Unit = battle.unit_at(board.hover) if board.hover != BoardView.NOWHERE else null
 	board.marks = _marks(hovered)
-	panel.show_unit(hovered if hovered != null else selected)
+	var shown: Unit = hovered if hovered != null else selected
+	panel.show_unit(shown, _support(shown))
 	panel.set_preview(_preview(hovered))
 	board.queue_redraw()
 
@@ -465,3 +468,17 @@ func _terrain(cell: Vector2i) -> String:
 	if terrain.heal > 0:
 		facts.append("restores %d HP each turn" % terrain.heal)
 	return "%s: %s" % [terrain.name, ", ".join(facts)]
+
+
+## The bond bonus a hero fights with where it stands, or "".
+func _support(unit: Unit) -> String:
+	if unit == null:
+		return ""
+	var partner := battle.supporter(unit, unit.cell)
+	if partner == null:
+		return ""
+	var rank := battle.support_rank(unit, unit.cell)
+	var rules := battle.bonds.rules
+	return "Beside %s (bond %s): +%d damage, -%d damage taken" % [
+		partner.name, battle.bonds.rank_name(rank), rules.damage_bonus(rank), rules.guard_bonus(rank),
+	]

@@ -7,6 +7,7 @@ const CampaignScreen := preload("res://scripts/ui/campaign_screen.gd")
 const CompanyScreen := preload("res://scripts/ui/company_screen.gd")
 const ResultScreen := preload("res://scripts/ui/result_screen.gd")
 const ShopScreen := preload("res://scripts/ui/shop_screen.gd")
+const SkirmishScreen := preload("res://scripts/ui/skirmish_screen.gd")
 const TitleScreen := preload("res://scripts/ui/title_screen.gd")
 const Unit := preload("res://scripts/unit.gd")
 
@@ -278,3 +279,104 @@ func test_every_mission_can_be_shown_and_inspected() -> void:
 	check(buttons(main.screen).any(
 		func(button: Button) -> bool: return button.text == "Begin mission" and button.disabled
 	), "nothing left to fight")
+
+
+func test_a_skirmish_from_the_title_uses_a_stand_in_company() -> void:
+	await launch()
+	await press("Skirmish")
+	check(main.screen is SkirmishScreen, "setup screen")
+	var setup: SkirmishScreen = main.screen
+	setup.seed_edit.text = "1234"
+	setup.seed_edit.text_changed.emit("1234")
+	await settle()
+	var rows: PackedStringArray = setup.plan.layout.rows
+	await press("Hard")
+	equal(setup.plan.difficulty.id, "hard", "difficulty chosen")
+	equal(setup.plan.layout.rows, rows, "the map does not change with difficulty")
+	check(setup.plan.practice, "no campaign is open")
+	await press("Fight")
+	check(main.screen is BattleScreen, "battle")
+	var screen: BattleScreen = main.screen
+	check(screen._headline.text.begins_with("Skirmish 1234"), "named after the seed")
+	for foe in screen.battle.living(Unit.Team.ENEMY):
+		foe.hp = 0
+	screen.battle.waves.clear()
+	screen.end_turn()
+	await settle()
+	check(not main.session.saves.exists("auto"), "a practice skirmish writes no save")
+	await press("Continue")
+	check(main.screen is ResultScreen, "results")
+	await press("Fight again")
+	check(main.screen is BattleScreen, "the same skirmish again")
+	equal((main.screen as BattleScreen).battle.grid.width, rows[0].length(), "on the same ground")
+
+
+func test_a_skirmish_from_camp_rewards_the_company() -> void:
+	await launch()
+	await press("New campaign")
+	await press("Skirmish")
+	var setup: SkirmishScreen = main.screen
+	check(not setup.plan.practice, "the company fights")
+	var gold: int = main.session.campaign.gold
+	await press("Fight")
+	var screen: BattleScreen = main.screen
+	screen.open_menu()
+	check(buttons(screen.modal).any(
+		func(button: Button) -> bool: return button.text == "Save game" and button.disabled
+	), "skirmishes cannot be saved")
+	screen.close_dialog()
+	for foe in screen.battle.living(Unit.Team.ENEMY):
+		foe.hp = 0
+	screen.battle.waves.clear()
+	screen.end_turn()
+	await settle()
+	check(main.session.campaign.gold > gold, "paid")
+	equal(main.session.campaign.progress, 0, "the campaign waits")
+	equal(main.session.saves.read("auto").campaign.gold, main.session.campaign.gold, "and autosaved")
+	await press("Continue")
+	await press("Back to camp")
+	check(main.screen is CampaignScreen, "back in camp")
+
+
+func test_promotion_through_the_company_screen() -> void:
+	await launch()
+	await press("New campaign")
+	var campaign: Variant = main.session.campaign
+	campaign.roster[0].level = 6
+	await press("Company and equipment")
+	await press("Become Paladin")
+	check(main.screen.modal != null, "asks first")
+	await press("Promote")
+	equal(campaign.roster[0].class_def.id, "paladin", "promoted")
+	equal(campaign.roster[0].weapon().id, "blessed_blade", "with the oath blade")
+	check(campaign.inventory.count(main.session.data.items["iron_sword"]) == 1, "old sword stored")
+	await press("Close")
+	equal(main.session.saves.read("auto").campaign.roster[0].class_def.id, "paladin", "autosaved")
+
+
+func test_bond_talks_are_heard_in_camp() -> void:
+	await launch()
+	await press("New campaign")
+	var campaign: Variant = main.session.campaign
+	campaign.bonds.add("Aldric", "Brenna", 25)
+	main.show_screen("campaign")
+	await settle()
+	await press("Bonds (1 new)")
+	await press("Talk")
+	var text := labels(main.screen.modal)
+	check(text.contains("Aldric: Stay at my shoulder, Brenna."), "the knight opens")
+	check(text.contains("Brenna:"), "the archer replies")
+	await press("Back to the list")
+	await press("Close")
+	await settle()
+	check(buttons(main.screen).any(func(button: Button) -> bool: return button.text == "Bonds"), "nothing new")
+
+
+## Every label's text under `node`, one per line.
+func labels(node: Node) -> String:
+	var found: Array[String] = []
+	if node is Label:
+		found.append(node.text)
+	for child in node.get_children():
+		found.append(labels(child))
+	return "\n".join(found)

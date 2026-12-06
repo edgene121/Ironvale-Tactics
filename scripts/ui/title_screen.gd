@@ -23,10 +23,13 @@ func _ready() -> void:
 	var latest := session.saves.latest_slot()
 	var resume_button := UiKit.button("Continue", resume.bind(latest))
 	resume_button.disabled = latest == ""
+	var skirmish := UiKit.button("Skirmish", go.bind("skirmish", "title"), "A one-off battle on a generated map")
+	skirmish.disabled = session.data.skirmish_rules == null
 	UiKit.add_all(menu, [
 		resume_button,
 		UiKit.button("New campaign", _ask_new_campaign),
 		UiKit.button("Load game", open_load_dialog),
+		skirmish,
 		UiKit.button("How to play", func() -> void: open(HelpDialog.new())),
 		UiKit.button("Quit", go.bind("quit")),
 	])

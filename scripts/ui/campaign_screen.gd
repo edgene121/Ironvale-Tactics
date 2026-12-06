@@ -1,6 +1,7 @@
 extends "res://scripts/ui/screen.gd"
 ## Between battles: the road ahead, the next briefing and the company.
 
+const BondsDialog := preload("res://scripts/ui/bonds_dialog.gd")
 const Describe := preload("res://scripts/ui/describe.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
 
@@ -32,6 +33,8 @@ func _ready() -> void:
 		begin,
 		UiKit.button("Company and equipment", go.bind("company")),
 		UiKit.button("Armoury", go.bind("shop")),
+		_bonds_button(),
+		UiKit.button("Skirmish", go.bind("skirmish", "campaign")),
 		UiKit.button("Save game", open_save_dialog),
 		UiKit.button("Load game", open_load_dialog),
 		UiKit.button("Main menu", go.bind("title")),
@@ -81,8 +84,33 @@ func _company() -> Control:
 	list.add_child(UiKit.label("Company", UiKit.ACCENT))
 	for member in session.campaign.roster:
 		list.add_child(UiKit.paragraph(Describe.character_title(member)))
+		if member.can_promote():
+			list.add_child(UiKit.paragraph("Ready for promotion", UiKit.GOOD, UiKit.SMALL_SIZE))
 		list.add_child(UiKit.paragraph(
 			"HP %d  SP %d  %s" % [member.stat("hp"), member.stat("sp"), member.weapon().name],
 			UiKit.MUTED, UiKit.SMALL_SIZE
 		))
 	return list
+
+
+func _bonds_button() -> Button:
+	var waiting := session.campaign.bonds.pending(_names()).size()
+	var text := "Bonds (%d new)" % waiting if waiting > 0 else "Bonds"
+	var result := UiKit.button(text, open_bonds)
+	result.disabled = session.campaign.bonds.rules == null
+	return result
+
+
+func open_bonds() -> void:
+	var dialog := BondsDialog.new(session.campaign)
+	dialog.heard.connect(func() -> void: session.autosave())
+	# The button counts unheard talks, so the screen is rebuilt on the way out.
+	dialog.closed.connect(go.bind("campaign"))
+	open(dialog)
+
+
+func _names() -> Array[String]:
+	var names: Array[String] = []
+	for member in session.campaign.roster:
+		names.append(member.name)
+	return names

@@ -18,6 +18,9 @@ A five-mission campaign to win back Ironvale Keep.
 - **Missions** ask you to rout the enemy, hold out against reinforcements, reach a cell before a turn limit (defeating everyone also wins) or kill the leader.
 - **Equipment and supplies.** Weapons set attack range; armour and accessories change stats. Win gold and items, then buy, sell and equip between missions. Potions and other consumables are shared by the company and cost an action to use.
 - **Levelling.** Harming foes and helping allies earns experience, up to level 12. Heroes who fall return after a victory. A lost mission is replayed with the company as it was.
+- **Promotion.** From level 6 each hero chooses between two advanced classes: paladin or sentinel, ranger or sniper, assassin or duelist, priest or templar, sorcerer or spellblade. The choice is shown on the company screen with each class's stat gains, growth, new skill and equipment. Advanced classes keep everything learned so far, grow differently from then on, can use new weapon or armour families and bring a piece of kit of their own; anything the new class cannot use goes to the stores.
+- **Support bonds.** Heroes who act usefully beside each other, or heal and strengthen one another, earn bond points. Ranks C, B and A give a little extra damage and protection while the pair stand side by side (shown in the forecast and on the unit card, and as a link on the board), and unlock a short talk in camp. The enemy values pushing bonded heroes apart; heroes under the computer's control prefer cells beside their partners.
+- **Skirmish.** From the main menu or the camp: a one-off battle on a map generated from a seed. Noise fields lay out hills, marsh and water, a cellular automaton grows woods, ruined walls are scattered, and both deployment zones are cleared and joined so every unit and goal can be reached. The same seed always gives the same ground and objective (any of the four mission types); the enemy squad is drawn from the seed, the difficulty and the company's level. The company keeps the experience, bonds and gold it wins, but the campaign does not move on; with no campaign open, the starting company fights and nothing is kept. Skirmish battles are not saved.
 - **Saving.** Three manual slots and an autosave, including mid-battle. The autosave is written at the start of each of your turns, when a battle is decided and after changes in camp. Saves live in `user://saves`.
 
 ## Controls
@@ -46,12 +49,13 @@ A five-mission campaign to win back Ironvale Keep.
 | `scripts/*.gd` | Battle rules (no scene nodes) and the enemy AI entry point |
 | `scripts/ai/` | Action scoring and threat estimation |
 | `scripts/campaign/` | Campaign progress, saving and the current session |
+| `scripts/skirmish/` | Map generation and skirmish set-up |
 | `scripts/ui/` | Screens, dialogs and the battle board, all built in code |
 | `tests/` | Headless tests |
 
 ## Changing the content
 
-Classes, skills, statuses, items and missions are plain JSON, keyed by id. A new entry needs no code as long as it uses the existing effect types (`damage`, `heal`, `restore_sp`, `push`, `status`, `cleanse`) and objective types (`rout`, `survive`, `reach`, `defeat_leader`). A new mission is a file in `data/missions/` plus its id in `data/campaign.json`.
+Classes, skills, statuses, items and missions are plain JSON, keyed by id. An advanced class names the class it is promoted from with `advances_from` and lists stat `bonus`es instead of base stats. `bonds.json` holds bond ranks, how points are earned and the talk lines of each starting class; `skirmish.json` holds the skirmish difficulties, enemy squad costs, objective weights and which terrain plays which part on a generated map. A new entry needs no code as long as it uses the existing effect types (`damage`, `heal`, `restore_sp`, `push`, `status`, `cleanse`) and objective types (`rout`, `survive`, `reach`, `defeat_leader`). A new mission is a file in `data/missions/` plus its id in `data/campaign.json`.
 
 Everything is checked when the game starts: unknown or misspelled fields, missing references, equipment a class cannot use and units placed off the map are all reported with their location. Copy an existing entry as a starting point.
 
@@ -67,14 +71,14 @@ The tests cover movement, combat, skills, statuses, AI decisions, objectives and
 
 ## Status
 
-Stage 2: data-defined classes, skills, status effects, a utility-based enemy AI, five missions, items and equipment, levelling, save/load and menus.
+Stage 3 (in progress): class promotion, support bonds and generated skirmishes, on top of stage 2 (data-defined classes, skills, status effects, a utility-based enemy AI, five missions, items and equipment, levelling, save/load and menus).
 
-Verified in Godot 4.7.2 on Windows: the project imports, all tests pass, and the game starts headlessly. Main screens were also rendered in a window by a script and the screenshots checked.
+Stage 2 was verified in Godot 4.7.2 on Windows: the project imports, all tests pass, and the game starts headlessly; its main screens were rendered in a window and the screenshots checked. For stage 3, the project imports and the whole test suite passes headlessly in Godot 4.7.2 (including tests that drive the new screens through button presses); a few generated maps were also printed and looked over. The new screens have not been looked at in a window.
 
 Not verified:
 
 - Nobody has played it by hand, so usability and game feel are untested.
-- Balance is a first pass. In a one-off simulation with the computer playing both sides (without buying or using items) it won all five missions, which shows they can be won but not that the difficulty is right.
+- Balance is a first pass. Bond bonuses, promotion stats and skirmish squad sizes have not been tuned by play. In a one-off simulation with the computer playing both sides (without buying or using items) it won all five missions, which shows they can be won but not that the difficulty is right.
 - Exported builds. The JSON files under `data/` may need to be added to the export filter.
 
 There is no sound, and units jump between cells without movement animation.

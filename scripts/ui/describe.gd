@@ -175,3 +175,40 @@ static func save(loaded: SaveGame.Loaded) -> String:
 	@warning_ignore("integer_division")
 	var local := loaded.saved_at / 1000 + bias * 60
 	return "%s\n%d gold - saved %s" % [where, campaign.gold, Time.get_datetime_string_from_unix_time(local, true)]
+
+
+## What taking up the advanced class `into` would mean for `character`.
+static func promotion(character: Character, into: Defs.ClassDef) -> Array[String]:
+	var lines: Array[String] = [into.description]
+	if not into.bonus.is_empty():
+		lines.append("At once: " + modifiers(into.bonus))
+	var growth: Array[String] = []
+	for stat in Defs.STATS:
+		if into.growth.get(stat, 0) > 0:
+			growth.append("%s %s" % [STAT_NAMES[stat], _hundredths(into.growth[stat])])
+	lines.append("Growth per level: " + ", ".join(growth))
+	for entry in into.learnset:
+		var skill: Defs.ActionDef = entry["skill"]
+		var when := "" if entry["level"] <= character.level else " at level %d" % entry["level"]
+		lines.append("Learns %s%s: %s" % [skill.name, when, skill.description])
+	var gear := "Weapons: %s. Armour: %s." % [", ".join(into.weapons), ", ".join(into.armour)]
+	var kit: Array[String] = []
+	for slot: String in into.equipment:
+		kit.append(into.equipment[slot].name)
+	if not kit.is_empty():
+		gear += " Receives " + ", ".join(kit) + "."
+	lines.append(gear)
+	return lines
+
+
+## "2.5" for 250 hundredths.
+static func _hundredths(value: int) -> String:
+	return str(value / 100.0).trim_suffix(".0")
+
+
+## "Paladin or Sentinel at level 6", or "" when the class has no promotions.
+static func promotion_paths(character: Character) -> String:
+	if character.is_promoted() or character.class_def.promotions.is_empty():
+		return ""
+	var names := character.class_def.promotions.map(func(option: Variant) -> String: return option.name)
+	return "Promotion: %s at level %d" % [" or ".join(PackedStringArray(names)), Character.PROMOTION_LEVEL]

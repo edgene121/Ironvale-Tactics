@@ -48,7 +48,7 @@ func _init() -> void:
 	UiKit.add_all(content, [unit_card, commands, HSeparator.new(), preview, HSeparator.new(), _log_scroll])
 
 
-func show_unit(unit: Unit) -> void:
+func show_unit(unit: Unit, support := "") -> void:
 	if unit == null:
 		unit_card.text = "Select a hero, or hover over any unit."
 		return
@@ -62,6 +62,8 @@ func show_unit(unit: Unit) -> void:
 	lines.append("Move %d    %s (range %s)" % [
 		unit.movement, unit.character.weapon().name, Describe.span(unit.min_range, unit.max_range),
 	])
+	if support != "":
+		lines.append(support)
 	for condition in unit.conditions:
 		lines.append("%s (%d): %s" % [condition.status.name, condition.turns, condition.status.description])
 	if unit.team == Unit.Team.ENEMY:

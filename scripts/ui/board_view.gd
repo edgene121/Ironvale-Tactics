@@ -19,6 +19,8 @@ const MARK_COLORS := {
 ## so that it stays readable over the other marks.
 const DANGER_COLOR := Color(1.0, 0.2, 0.15, 0.95)
 const TEAM_COLORS := [Color("3d7bd9"), Color("c4453c")]
+## Links between bonded heroes standing side by side.
+const BOND_COLOR := Color(0.95, 0.65, 0.85, 0.9)
 const FLOAT_SECONDS := 1.1
 
 signal cell_clicked(cell: Vector2i)
@@ -129,6 +131,7 @@ func _draw() -> void:
 		_text(battle.objective.cell, "GOAL", 0.58, 12, UiKit.ACCENT)
 	if hover != NOWHERE:
 		draw_rect(cell_rect(hover).grow(-1), Color.WHITE, false, 2.0)
+	_draw_bonds()
 	for unit in battle.units:
 		if unit.is_alive():
 			_draw_unit(unit)
@@ -209,3 +212,19 @@ func _text(cell: Vector2i, text: String, height: float, font_size: int, color: C
 	var at := rect.position + Vector2(-rect.size.x * 0.5, rect.size.y * height)
 	draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, 4, Color(0, 0, 0, 0.8))
 	draw_string(font, at, text, HORIZONTAL_ALIGNMENT_CENTER, width, font_size, color)
+
+
+## A short bar between each pair of adjacent heroes who share a bond, thicker
+## for higher ranks.
+func _draw_bonds() -> void:
+	var heroes := battle.living(Unit.Team.PLAYER)
+	for i in heroes.size():
+		for j in range(i + 1, heroes.size()):
+			var a := heroes[i]
+			var b := heroes[j]
+			var rank := battle.bonds.rank(a.name, b.name)
+			if rank == 0 or absi(a.cell.x - b.cell.x) + absi(a.cell.y - b.cell.y) != 1:
+				continue
+			var from := cell_rect(a.cell).get_center()
+			var to := cell_rect(b.cell).get_center()
+			draw_line(from.lerp(to, 0.3), from.lerp(to, 0.7), BOND_COLOR, 2.0 + rank * 1.5)

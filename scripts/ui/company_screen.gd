@@ -58,6 +58,16 @@ func refresh() -> void:
 		_members.add_child(entry)
 	_show_details(_hero())
 	_show_stores(_hero())
+	if _hero().can_promote():
+		_show_promotions(_hero())
+
+
+## Turns the selected hero into `into`, once the player has confirmed.
+func promote(into: Defs.ClassDef) -> void:
+	var hero := _hero()
+	if session.campaign.promote(hero, into):
+		_changed()
+		notify("Promotion", "%s is now a %s." % [hero.name, into.name])
 
 
 func _hero() -> Character:
@@ -76,6 +86,9 @@ func _show_details(hero: Character) -> void:
 		UiKit.paragraph(hero.class_def.description, UiKit.MUTED, UiKit.SMALL_SIZE),
 		UiKit.label(Describe.experience(hero)),
 	])
+	var paths := Describe.promotion_paths(hero)
+	if paths != "":
+		_details.add_child(UiKit.paragraph(paths, UiKit.GOOD if hero.can_promote() else UiKit.MUTED, UiKit.SMALL_SIZE))
 	var stats := GridContainer.new()
 	stats.columns = 4
 	stats.add_theme_constant_override("h_separation", 20)
@@ -99,7 +112,7 @@ func _show_details(hero: Character) -> void:
 		_details.add_child(line)
 
 	_details.add_child(UiKit.label("Skills", UiKit.ACCENT))
-	for entry in hero.class_def.learnset:
+	for entry in hero.class_def.full_learnset():
 		var skill: Defs.ActionDef = entry["skill"]
 		var known: bool = entry["level"] <= hero.level
 		var when := "" if known else "  (level %d)" % entry["level"]
@@ -108,6 +121,7 @@ func _show_details(hero: Character) -> void:
 			"%s, %s%s - %s" % [skill.name, cost, when, skill.description],
 			UiKit.TEXT if known else UiKit.MUTED, UiKit.SMALL_SIZE
 		))
+	_show_bonds(hero)
 
 
 func _show_stores(hero: Character) -> void:
@@ -129,3 +143,41 @@ func _show_stores(hero: Character) -> void:
 		])
 		UiKit.add_all(line, [text, UiKit.button("Equip", equip.bind(item))])
 		_stores.add_child(line)
+
+
+## The two paths open to a hero who has reached the promotion level. They are
+## shown in place of the stores, which can wait.
+func _show_promotions(hero: Character) -> void:
+	UiKit.clear(_stores)
+	_stores.add_child(UiKit.label("%s may be promoted" % hero.name, UiKit.GOOD))
+	_stores.add_child(UiKit.paragraph(
+		"The choice is final. Stats and skills learned so far are kept.", UiKit.MUTED, UiKit.SMALL_SIZE
+	))
+	for option in hero.class_def.promotions:
+		var choose := func() -> void:
+			confirm(
+				"Promotion", "Make %s a %s? This cannot be undone." % [hero.name, option.name],
+				"Promote", promote.bind(option)
+			)
+		var lines := Describe.promotion(hero, option)
+		var text := UiKit.column(2)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		text.add_child(UiKit.label(option.name, UiKit.ACCENT))
+		for line in lines:
+			text.add_child(UiKit.paragraph(line, UiKit.TEXT, UiKit.SMALL_SIZE))
+		var entry := UiKit.row()
+		UiKit.add_all(entry, [text, UiKit.button("Become " + option.name, choose)])
+		_stores.add_child(entry)
+
+
+func _show_bonds(hero: Character) -> void:
+	var bonds := session.campaign.bonds
+	var lines: Array[String] = []
+	for pair in bonds.pairs():
+		if pair.has(hero.name):
+			var rank := bonds.rank(pair.first, pair.second)
+			lines.append("%s: rank %s (%d points)" % [pair.partner_of(hero.name), bonds.rank_name(rank), pair.points])
+	if not lines.is_empty():
+		_details.add_child(UiKit.label("Bonds", UiKit.ACCENT))
+		for line in lines:
+			_details.add_child(UiKit.paragraph(line, UiKit.TEXT, UiKit.SMALL_SIZE))
