@@ -109,5 +109,105 @@
 		"equipment": {"weapon": "gorraks_edge", "armor": "chain_mail"},
 		"priority": 160, "caution": 20,
 		"skills": {"cleave": 1, "crushing_blow": 1, "war_cry": 1}
+	},
+	"paladin": {
+		"name": "Paladin", "glyph": "Pa", "advances_from": "knight",
+		"description": "A knight sworn to the light, whose blade burns the wicked.",
+		"bonus": {"hp": 4, "magic": 3, "resistance": 3},
+		"growth": {"hp": 250, "sp": 70, "attack": 80, "magic": 60, "defense": 50, "resistance": 50},
+		"weapons": ["sword"], "armour": ["heavy", "light"],
+		"equipment": {"weapon": "blessed_blade"},
+		"priority": 95, "caution": 30,
+		"skills": {"holy_strike": 6}
+	},
+	"sentinel": {
+		"name": "Sentinel", "glyph": "Se", "advances_from": "knight",
+		"description": "An unmoving wall that shelters everyone beside it.",
+		"bonus": {"hp": 8, "defense": 3},
+		"growth": {"hp": 300, "sp": 50, "attack": 80, "defense": 90, "resistance": 30},
+		"weapons": ["sword", "axe"], "armour": ["heavy", "light"],
+		"equipment": {"armor": "bastion_plate"},
+		"priority": 80, "caution": 20,
+		"skills": {"bulwark": 6}
+	},
+	"ranger": {
+		"name": "Ranger", "glyph": "Rn", "advances_from": "archer",
+		"description": "A woodland hunter who harries and slips away.",
+		"bonus": {"hp": 3, "attack": 1, "movement": 1},
+		"growth": {"hp": 200, "sp": 60, "attack": 90, "defense": 40, "resistance": 40},
+		"weapons": ["bow", "dagger"], "armour": ["light"],
+		"equipment": {"armor": "ranger_leathers"},
+		"priority": 105, "caution": 70,
+		"skills": {"trail_shot": 6}
+	},
+	"sniper": {
+		"name": "Sniper", "glyph": "Sn", "advances_from": "archer",
+		"description": "Picks off the unwary from beyond their reach.",
+		"bonus": {"attack": 3},
+		"growth": {"hp": 160, "sp": 70, "attack": 120, "defense": 20, "resistance": 30},
+		"weapons": ["bow"], "armour": ["light"],
+		"equipment": {"weapon": "war_bow"},
+		"priority": 120, "caution": 90,
+		"skills": {"deadeye": 6}
+	},
+	"assassin": {
+		"name": "Assassin", "glyph": "As", "advances_from": "rogue",
+		"description": "Ends a wounded foe with a single cut.",
+		"bonus": {"attack": 2, "movement": 1},
+		"growth": {"hp": 180, "sp": 60, "attack": 120, "defense": 30, "resistance": 30},
+		"weapons": ["dagger", "sword"], "armour": ["light"],
+		"equipment": {"weapon": "night_dirk"},
+		"priority": 110, "caution": 60,
+		"skills": {"shadow_strike": 6}
+	},
+	"duelist": {
+		"name": "Duelist", "glyph": "Du", "advances_from": "rogue",
+		"description": "Thrives in the thick of the melee, blades whirling.",
+		"bonus": {"hp": 5, "defense": 2},
+		"growth": {"hp": 230, "sp": 60, "attack": 100, "defense": 60, "resistance": 30},
+		"weapons": ["dagger", "sword"], "armour": ["light", "heavy"],
+		"equipment": {"weapon": "duelist_saber"},
+		"priority": 100, "caution": 40,
+		"skills": {"whirling_blades": 6}
+	},
+	"priest": {
+		"name": "Priest", "glyph": "Pr", "advances_from": "cleric",
+		"description": "A healer whose prayers wash over the whole line.",
+		"bonus": {"sp": 4, "magic": 2, "resistance": 2},
+		"growth": {"hp": 180, "sp": 140, "attack": 30, "magic": 110, "defense": 30, "resistance": 80},
+		"weapons": ["staff"], "armour": ["robe", "light"],
+		"equipment": {"armor": "holy_vestments"},
+		"priority": 155, "caution": 95,
+		"skills": {"renewal": 6}
+	},
+	"templar": {
+		"name": "Templar", "glyph": "Tp", "advances_from": "cleric",
+		"description": "A cleric in mail who mends with one hand and smites with the other.",
+		"bonus": {"hp": 5, "attack": 2, "defense": 2},
+		"growth": {"hp": 230, "sp": 100, "attack": 70, "magic": 80, "defense": 60, "resistance": 60},
+		"weapons": ["staff", "sword"], "armour": ["robe", "light", "heavy"],
+		"equipment": {"armor": "templar_mail"},
+		"priority": 130, "caution": 60,
+		"skills": {"smite": 6}
+	},
+	"sorcerer": {
+		"name": "Sorcerer", "glyph": "So", "advances_from": "mage",
+		"description": "Calls down fire on whole companies, friend and foe alike.",
+		"bonus": {"sp": 5, "magic": 3},
+		"growth": {"hp": 150, "sp": 140, "attack": 10, "magic": 130, "defense": 20, "resistance": 60},
+		"weapons": ["tome"], "armour": ["robe"],
+		"equipment": {"weapon": "abyssal_tome"},
+		"priority": 150, "caution": 90,
+		"skills": {"meteor": 6}
+	},
+	"spellblade": {
+		"name": "Spellblade", "glyph": "Sb", "advances_from": "mage",
+		"description": "Wraps steel in sorcery and fights at arm's length.",
+		"bonus": {"hp": 5, "attack": 3, "defense": 2},
+		"growth": {"hp": 210, "sp": 100, "attack": 70, "magic": 90, "defense": 50, "resistance": 50},
+		"weapons": ["tome", "sword"], "armour": ["robe", "light"],
+		"equipment": {"weapon": "runed_sword"},
+		"priority": 125, "caution": 50,
+		"skills": {"arcane_edge": 6}
 	}
 }

@@ -231,12 +231,21 @@ class ClassDef:
 	## Weapon and armour families this class can use.
 	var weapons: Array[String] = []
 	var armour: Array[String] = []
-	## Slot -> ItemDef worn unless a character says otherwise.
+	## Slot -> ItemDef worn unless a character says otherwise. For an advanced
+	## class, the kit handed over on promotion.
 	var equipment := {}
 	## How much opponents want this class gone, in percent.
 	var priority := 100
 	## How strongly a computer-controlled unit avoids danger, in percent.
 	var caution := 50
+	## The id of the class this one is promoted from, or "" for a starting class.
+	var advances_from := ""
+	## Linked once every class is read: the class promoted from.
+	var base_class: ClassDef
+	## Stats gained at once on promotion.
+	var bonus := {}
+	## Advanced classes a character of this class may become.
+	var promotions: Array[ClassDef] = []
 
 	func _init(class_id: String, reader: Reader, skills: Dictionary, items: Dictionary) -> void:
 		id = class_id
@@ -244,18 +253,23 @@ class ClassDef:
 		glyph = reader.text("glyph")
 		description = reader.text("description")
 		move_type = reader.choice("move_type", MOVE_TYPES, "foot")
-		base = reader.int_map("base", STATS)
-		for stat: String in STATS:
-			if not base.has(stat):
-				reader.error("base stats need '%s'" % stat)
+		advances_from = reader.text("advances_from", "")
+		if advances_from == "":
+			base = reader.int_map("base", STATS)
+			for stat: String in STATS:
+				if not base.has(stat):
+					reader.error("base stats need '%s'" % stat)
+		else:
+			bonus = reader.int_map("bonus", STATS, {})
 		growth = reader.int_map("growth", STATS, {})
 		var levels := reader.int_map("skills", skills.keys(), {})
 		for skill_id: String in levels:
 			learnset.append({"skill": skills[skill_id], "level": levels[skill_id]})
 		weapons = reader.strings("weapons")
 		armour = reader.strings("armour", [])
-		equipment = read_equipment(reader.child("equipment") as Reader, items)
-		if not equipment.has("weapon"):
+		var kit: Variant = {} if advances_from != "" else null
+		equipment = read_equipment(reader.child("equipment", kit) as Reader, items)
+		if advances_from == "" and not equipment.has("weapon"):
 			reader.error("every class needs a weapon")
 		priority = reader.integer("priority", 100)
 		caution = reader.integer("caution", 50)
@@ -284,6 +298,31 @@ class ClassDef:
 		reader.finish()
 		return result
 
-	func stat_at(stat: String, level: int) -> int:
+	## The class a character of this class started out as.
+	func root() -> ClassDef:
+		return base_class if base_class != null else self
+
+	## Skills of the starting class followed by those of this one.
+	func full_learnset() -> Array[Dictionary]:
+		var result: Array[Dictionary] = []
+		if base_class != null:
+			result.append_array(base_class.learnset)
+		result.append_array(learnset)
+		return result
+
+	## What a character created directly in this class wears.
+	func starting_kit() -> Dictionary:
+		var kit := base_class.equipment.duplicate() if base_class != null else {}
+		kit.merge(equipment, true)
+		return kit
+
+	## A stat at `level`. An advanced class grows from the level of promotion,
+	## on top of everything the starting class gave until then.
+	func stat_at(stat: String, level: int, promoted_at := 0) -> int:
+		if base_class == null:
+			@warning_ignore("integer_division")
+			return base.get(stat, 0) + growth.get(stat, 0) * (level - 1) / 100
+		var since := clampi(promoted_at, 1, level)
 		@warning_ignore("integer_division")
-		return base.get(stat, 0) + growth.get(stat, 0) * (level - 1) / 100
+		var gained: int = growth.get(stat, 0) * (level - since) / 100
+		return base_class.stat_at(stat, since) + bonus.get(stat, 0) + gained

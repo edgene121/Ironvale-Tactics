@@ -132,6 +132,15 @@ func children(key: String, fallback: Variant = null) -> Array:
 	return result
 
 
+## Key -> reader, for every value of the object under `key`.
+func keyed_children(key: String, fallback: Variant = null) -> Dictionary:
+	var result := {}
+	var values := object(key, fallback)
+	for entry: String in values:
+		result[entry] = get_script().new(values[entry], "%s.%s.%s" % [_path, key, entry], _errors)
+	return result
+
+
 ## Reports fields that nothing asked for, which catches misspelled names.
 func finish() -> void:
 	for key: String in _source:

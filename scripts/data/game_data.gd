@@ -5,10 +5,15 @@ const Character := preload("res://scripts/character.gd")
 const Defs := preload("res://scripts/data/defs.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
 const Reader := preload("res://scripts/data/data_reader.gd")
+const BondRules := preload("res://scripts/data/bond_rules.gd")
+const SkirmishRules := preload("res://scripts/data/skirmish_rules.gd")
 
 const DIRECTORY := "res://data"
-const TABLES: Array[String] = ["terrain", "statuses", "skills", "items", "classes"]
+const TABLES: Array[String] = ["terrain", "statuses", "skills", "items", "classes", "bonds", "skirmish"]
 
+## Null when the tables given had none, as in tests that do not need them.
+var bond_rules: BondRules
+var skirmish_rules: SkirmishRules
 var terrain := {}
 var statuses := {}
 var skills := {}
@@ -47,6 +52,11 @@ func load_tables(tables: Dictionary) -> bool:
 	_parse(tables, "skills", skills, Defs.ActionDef.new.bind(statuses))
 	_parse(tables, "items", items, Defs.ItemDef.new.bind(statuses))
 	_parse(tables, "classes", classes, Defs.ClassDef.new.bind(skills, items))
+	_link_promotions()
+	if tables.has("bonds"):
+		bond_rules = BondRules.new(Reader.new(tables["bonds"], "bonds", errors), classes)
+	if tables.has("skirmish"):
+		skirmish_rules = SkirmishRules.new(Reader.new(tables["skirmish"], "skirmish", errors), terrain, classes)
 	_parse(tables, "missions", missions, MissionDef.new.bind(terrain, classes, items))
 	if tables.has("campaign"):
 		_read_campaign(Reader.new(tables["campaign"], "campaign", errors))
@@ -98,6 +108,30 @@ func _check_company(reader: Reader) -> void:
 		if names.has(member.name):
 			reader.error("two heroes are called '%s'" % member.name)
 		names[member.name] = true
+		var voice := member.class_def.root().id
+		if bond_rules != null and not bond_rules.talks.has(voice):
+			reader.error("bonds have no talks for a %s like %s" % [voice, member.name])
+
+
+## Connects each advanced class to the class it is promoted from. A promotion
+## keeps every weapon family, so nobody is left holding a weapon they cannot use.
+func _link_promotions() -> void:
+	for definition: Defs.ClassDef in classes.values():
+		if definition.advances_from == "":
+			continue
+		var where := "classes.%s" % definition.id
+		var origin: Defs.ClassDef = classes.get(definition.advances_from)
+		if origin == null:
+			errors.append("%s: unknown class '%s' to advance from" % [where, definition.advances_from])
+			continue
+		if origin.advances_from != "":
+			errors.append("%s: '%s' is itself an advanced class" % [where, origin.id])
+			continue
+		definition.base_class = origin
+		origin.promotions.append(definition)
+		for family in origin.weapons:
+			if not definition.weapons.has(family):
+				errors.append("%s: must keep the %s's '%s' weapons" % [where, origin.name, family])
 
 
 ## Builds one definition per entry of a table keyed by id.

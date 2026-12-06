@@ -123,5 +123,55 @@
 		"name": "Cleave", "description": "A full circle of steel hitting every adjacent foe.",
 		"cost": 5, "target": "self", "radius": 1, "affects": "enemies",
 		"effects": [{"type": "damage", "school": "physical", "power": 100}]
+	},
+	"holy_strike": {
+		"name": "Holy Strike", "description": "A blow wreathed in light that armour cannot turn.",
+		"cost": 4, "target": "enemy", "range": "weapon",
+		"effects": [{"type": "damage", "school": "magical", "power": 120, "bonus": 2}]
+	},
+	"bulwark": {
+		"name": "Bulwark", "description": "Raise the shield over everyone close by.",
+		"cost": 5, "target": "self", "radius": 1,
+		"effects": [{"type": "status", "status": "guard"}]
+	},
+	"trail_shot": {
+		"name": "Trail Shot", "description": "An arrow to the leg of a fleeing foe.",
+		"cost": 3, "target": "enemy", "range": "weapon",
+		"effects": [{"type": "damage", "school": "physical", "power": 100}, {"type": "status", "status": "slowed"}]
+	},
+	"deadeye": {
+		"name": "Deadeye", "description": "One perfect arrow from far away.",
+		"cost": 5, "target": "enemy", "range": [3, 6],
+		"effects": [{"type": "damage", "school": "physical", "power": 160}]
+	},
+	"shadow_strike": {
+		"name": "Shadow Strike", "description": "Merciless to anyone already bleeding.",
+		"cost": 4, "target": "enemy", "range": "weapon",
+		"effects": [{"type": "damage", "school": "physical", "power": 100, "wounded_power": 260}]
+	},
+	"whirling_blades": {
+		"name": "Whirling Blades", "description": "Cut at every foe within reach.",
+		"cost": 5, "target": "self", "radius": 1, "affects": "enemies",
+		"effects": [{"type": "damage", "school": "physical", "power": 95}]
+	},
+	"renewal": {
+		"name": "Renewal", "description": "Cleanses and heals every ally nearby.",
+		"cost": 7, "target": "self", "radius": 2,
+		"effects": [{"type": "cleanse"}, {"type": "heal", "power": 55, "bonus": 2}]
+	},
+	"smite": {
+		"name": "Smite", "description": "Holy fire that leaves its target shaken.",
+		"cost": 5, "target": "enemy", "range": [1, 2],
+		"effects": [{"type": "damage", "school": "magical", "power": 120}, {"type": "status", "status": "weakened"}]
+	},
+	"meteor": {
+		"name": "Meteor", "description": "A falling star. Nobody under it is spared.",
+		"cost": 9, "target": "cell", "range": [2, 4], "radius": 2, "affects": "all",
+		"effects": [{"type": "damage", "school": "magical", "power": 95}, {"type": "status", "status": "burn"}]
+	},
+	"arcane_edge": {
+		"name": "Arcane Edge", "description": "A sword stroke carried on a spell.",
+		"cost": 4, "target": "enemy", "range": [1, 1],
+		"effects": [{"type": "damage", "school": "magical", "power": 150, "bonus": 2}]
 	}
 }

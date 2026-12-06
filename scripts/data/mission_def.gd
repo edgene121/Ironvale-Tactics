@@ -81,7 +81,12 @@ static func read_identity(reader: Reader, classes: Dictionary, default_name: Var
 	var level := reader.integer("level", 1)
 	if level < 1:
 		reader.error("'level' must be at least 1")
-	return Character.new(reader.text("name", default_name), definition, level)
+	var character := Character.new(reader.text("name", default_name), definition, level)
+	if definition != null and definition.advances_from != "":
+		character.promoted_at = reader.integer("promoted_at", Character.PROMOTION_LEVEL)
+		if character.promoted_at < Character.PROMOTION_LEVEL or character.promoted_at > level:
+			reader.error("'promoted_at' must be between %d and the level" % Character.PROMOTION_LEVEL)
+	return character
 
 
 ## An identity plus equipment. Slots not mentioned hold the class's usual kit.
