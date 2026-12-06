@@ -187,7 +187,7 @@ static func damage_of(
 		strength_bonus += battle.field.ranged_damage()
 	var rules := battle.bonds.rules
 	if rules != null:
-		strength_bonus = rules.damage_bonus(battle.support_rank(actor, origin))
+		strength_bonus += rules.damage_bonus(battle.support_rank(actor, origin))
 		protection += rules.guard_bonus(battle.support_rank(target, outcome.cell))
 	@warning_ignore("integer_division")
 	return maxi(effect.bonus + strength * power / 100 + strength_bonus - protection, 1)

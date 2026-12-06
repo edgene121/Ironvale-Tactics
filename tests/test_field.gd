@@ -263,3 +263,21 @@ func test_terrain_links_are_checked() -> void:
 	source["terrain"]["p"].erase("breaks_into")
 	broken = GameData.new()
 	check(not broken.load_tables(source), "a structure needs its remains")
+
+
+## Bond rules add to the high ground bonus rather than replacing it.
+func test_high_ground_counts_when_bonds_are_in_play() -> void:
+	var source := field_tables()
+	source["bonds"] = {
+		"ranks": [{"name": "C", "points": 5, "damage": 1}], "points": {"side_by_side": 1}, "talks": {},
+	}
+	var bonded := Fixtures.data(source)
+	var fight := Fixtures.battle(
+		PackedStringArray(["h..", "..."]), [["fighter", PLAYER, Vector2i(0, 0)], ["fighter", ENEMY, Vector2i(1, 0)]], bonded
+	)
+	fight.bonds = Battle.Bonds.new(bonded.bond_rules)
+	var hero := fight.units[0]
+	var foe := fight.units[1]
+	var from_above := Actions.forecast(fight, hero, hero.attack_action(), hero.cell, foe.cell)[0].damage
+	var level := Actions.forecast(fight, hero, hero.attack_action(), Vector2i(1, 1), foe.cell)[0].damage
+	equal(from_above, level + Actions.HEIGHT_DAMAGE, "high ground bonus kept")
