@@ -2,9 +2,9 @@
 	"name": "Hold the Watchtower",
 	"briefing": "The beacon is lit and help is on the way, but so is the witch's whole warband. Keep the gaps in the old walls shut until the seventh turn has passed.",
 	"map": [
-		"f....ff....f",
+		"fgg..ff..ggf",
 		"..h......h..",
-		".....#.#....",
+		".....#p#....",
 		"...###.###..",
 		"...#.....#..",
 		".....++.....",

@@ -5,6 +5,7 @@ extends RefCounted
 const Actions := preload("res://scripts/actions.gd")
 const Character := preload("res://scripts/character.gd")
 const Defs := preload("res://scripts/data/defs.gd")
+const Grid := preload("res://scripts/battle_grid.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
 const SaveGame := preload("res://scripts/campaign/save_game.gd")
 const Unit := preload("res://scripts/unit.gd")
@@ -136,6 +137,18 @@ static func outcome(result: Actions.Outcome) -> String:
 	for entry in result.inflicted:
 		parts.append(entry.status.name.to_lower())
 	return "%s: %s" % [result.unit.name, ", ".join(parts) if not parts.is_empty() else "no effect"]
+
+
+
+static func weather(sky: Defs.WeatherDef) -> String:
+	return "Weather: %s. %s" % [sky.name, sky.description]
+
+
+## "Palisade: 9 damage, breaks!" for an attack on an empty structure.
+static func structure_hit(grid: Grid, cell: Vector2i, damage: int) -> String:
+	var left := grid.structure_left(cell)
+	var end := " - breaks!" if damage >= left else " (%d left)" % (left - damage)
+	return "%s: %d damage%s" % [grid.terrain_at(cell).name, damage, end]
 
 
 static func character_title(character: Character) -> String:

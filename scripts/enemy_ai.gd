@@ -9,6 +9,7 @@ const Actions := preload("res://scripts/actions.gd")
 const Battle := preload("res://scripts/battle.gd")
 const Defs := preload("res://scripts/data/defs.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
+const Field := preload("res://scripts/field.gd")
 const ThreatMap := preload("res://scripts/ai/threat_map.gd")
 const Unit := preload("res://scripts/unit.gd")
 
@@ -20,6 +21,8 @@ const DEATH_PENALTY := 12.0
 const COVER_WEIGHT := 0.8
 ## Value of standing beside a bonded partner, per rank.
 const SUPPORT_WEIGHT := 1.5
+## How strongly a unit shuns ground that is on fire, per point of fire damage.
+const FIRE_AVERSION := 2.0
 
 
 class Plan:
@@ -88,6 +91,7 @@ static func _update_alert(battle: Battle, unit: Unit) -> void:
 			return (
 				other.is_alive()
 				and other.team != unit.team
+				and battle.can_see(unit.team, other)
 				and Grid.distance(unit.cell, other.cell) <= ALERT_RADIUS
 			)
 	)
@@ -126,6 +130,8 @@ static func _position_score(battle: Battle, unit: Unit, cell: Vector2i, threat: 
 	var healing := mini(battle.grid.healing_at(cell), unit.max_hp - unit.hp)
 	var score := battle.grid.defense_at(cell) * COVER_WEIGHT + healing
 	score += battle.support_rank(unit, cell) * SUPPORT_WEIGHT
+	if battle.field.is_burning(cell):
+		score -= Field.FIRE_DAMAGE * FIRE_AVERSION
 	var danger := threat.expected_damage(unit, cell)
 	# The wounded think harder about where they stand.
 	var caution := unit.character.class_def.caution / 100.0 * (2.0 - float(unit.hp) / unit.max_hp)
@@ -141,11 +147,18 @@ static func _reposition(battle: Battle, unit: Unit, threat: ThreatMap) -> Plan:
 		return Plan.new(unit, unit.cell)
 	var goals := _patients(battle, unit)
 	if goals.is_empty():
-		goals = _firing_positions(battle, unit)
+		goals = _firing_positions(battle, unit, true)
+	if goals.is_empty():
+		# Nobody in sight: march on the sounds of battle.
+		goals = _firing_positions(battle, unit, false)
 	var field := battle.grid.distance_field(goals, unit.move_type, battle.blocked_for(unit))
 	if not field.has(unit.cell):
 		# The way is sealed by opponents, so head for the blockade.
 		field = battle.grid.distance_field(goals, unit.move_type)
+	if not field.has(unit.cell):
+		var breach := _breach(battle, unit, goals)
+		if breach != null:
+			return breach
 	var best := Plan.new(unit, unit.cell, -INF)
 	for cell in _candidate_cells(battle, unit):
 		if not field.has(cell):
@@ -158,10 +171,13 @@ static func _reposition(battle: Battle, unit: Unit, threat: ThreatMap) -> Plan:
 
 ## Cells from which `unit` could basic-attack an opponent, each with a handicap
 ## that makes frail and important opponents more attractive to walk towards.
-static func _firing_positions(battle: Battle, unit: Unit) -> Dictionary:
+## With `seen_only`, opponents hidden by the weather are left out.
+static func _firing_positions(battle: Battle, unit: Unit, seen_only: bool) -> Dictionary:
 	var goals := {}
 	for other in battle.units:
 		if not other.is_alive() or other.team == unit.team:
+			continue
+		if seen_only and not battle.can_see(unit.team, other):
 			continue
 		var handicap := (
 			float(other.hp) / other.max_hp * 2.0
@@ -185,3 +201,20 @@ static func _patients(battle: Battle, unit: Unit) -> Dictionary:
 			for cell in battle.grid.cells_within(ally.cell, action.min_range, action.max_range):
 				goals[cell] = float(ally.hp) / ally.max_hp
 	return goals
+
+
+## Walled off from every goal: strike the structure nearest them that the unit
+## can reach, so that the way opens. Null when there is none.
+static func _breach(battle: Battle, unit: Unit, goals: Dictionary) -> Plan:
+	var attack := unit.attack_action()
+	var best: Plan = null
+	for cell in _candidate_cells(battle, unit):
+		for target in Actions.target_cells(battle, unit, attack, cell):
+			if battle.unit_at(target) != null:
+				continue
+			var nearest := INF
+			for goal: Vector2i in goals:
+				nearest = minf(nearest, Grid.distance(target, goal))
+			if best == null or -nearest > best.score:
+				best = Plan.new(unit, cell, -nearest, attack, target)
+	return best

@@ -24,6 +24,7 @@
 		{"turn": 3, "enemies": [{"class": "dark_knight", "level": 6, "at": [14, 4]}, {"class": "cultist", "level": 6, "at": [14, 0]}]},
 		{"turn": 5, "enemies": [{"class": "raider", "level": 7, "at": [14, 9]}, {"class": "warg", "level": 6, "at": [14, 5]}]}
 	],
+	"weather": "rain",
 	"objective": {"type": "survive", "turns": 6},
 	"sets": ["bridge_held"],
 	"reward": {"gold": 240, "items": {"potion": 2}}

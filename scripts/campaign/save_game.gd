@@ -7,6 +7,7 @@ const Battle := preload("res://scripts/battle.gd")
 const Bonds := preload("res://scripts/bonds.gd")
 const Campaign := preload("res://scripts/campaign/campaign.gd")
 const Character := preload("res://scripts/character.gd")
+const Field := preload("res://scripts/field.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
 const Inventory := preload("res://scripts/inventory.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
@@ -131,6 +132,7 @@ static func encode(campaign: Campaign, battle: Battle = null) -> Dictionary:
 			"units": units,
 			"bonds": _encode_bonds(battle.bonds),
 		}
+		result["battle"].merge(_encode_field(battle))
 	return result
 
 
@@ -229,6 +231,51 @@ static func _encode_inventory(inventory: Inventory) -> Dictionary:
 	return result
 
 
+## The ground as fighting has left it: burnt and broken cells, cracks, fires.
+static func _encode_field(battle: Battle) -> Dictionary:
+	var fires: Array = []
+	for cell: Vector2i in battle.field.fires:
+		fires.append({"at": [cell.x, cell.y], "rounds": battle.field.fires[cell]})
+	var wear: Array = []
+	var record := battle.grid.wear_record()
+	for cell: Vector2i in record:
+		wear.append({"at": [cell.x, cell.y], "damage": record[cell]})
+	return {"map": Array(battle.grid.rows()), "fires": fires, "wear": wear}
+
+
+## Every part is optional, as saves from before the weather have none.
+func _decode_field(reader: Reader, battle: Battle) -> void:
+	var grid := battle.grid
+	var rows := reader.strings("map", Array(grid.rows()))
+	if rows.size() != grid.height or rows.any(func(row: String) -> bool: return row.length() != grid.width):
+		reader.error("the saved map is not the mission's size")
+		return
+	for y in grid.height:
+		for x in grid.width:
+			var symbol := rows[y][x]
+			if not data.terrain.has(symbol):
+				reader.error("unknown terrain '%s' in the saved map" % symbol)
+				return
+			if symbol != grid.terrain_at(Vector2i(x, y)).symbol:
+				grid.set_terrain(Vector2i(x, y), symbol)
+	for entry: Reader in reader.children("wear", []):
+		var cell := entry.cell("at")
+		var damage := entry.integer("damage")
+		if not grid.is_structure(cell) or damage < 1 or damage >= grid.structure_left(cell):
+			entry.error("no structure there could have taken %d damage" % damage)
+		else:
+			grid.wear(cell, damage)
+		entry.finish()
+	for entry: Reader in reader.children("fires", []):
+		var cell := entry.cell("at")
+		var rounds := _bounded(entry, "rounds", 1, Field.BURN_ROUNDS + 1)
+		if not grid.contains(cell) or not grid.terrain_at(cell).flammable:
+			entry.error("nothing at %s can burn" % cell)
+		else:
+			battle.field.fires[cell] = rounds
+		entry.finish()
+
+
 ## `everyone` is the battle's units, which summoned units point into.
 static func _encode_unit(unit: Unit, everyone: Array[Unit]) -> Dictionary:
 	var conditions: Array = []
@@ -309,6 +356,7 @@ func _decode_battle(reader: Reader, campaign: Campaign) -> Battle:
 	))
 	battle.inventory = Inventory.new(MissionDef.read_stock(reader, "inventory", data.items))
 	battle.bonds = _decode_bonds(reader, campaign.roster)
+	_decode_field(reader, battle)
 	var heroes: Array[String] = []
 	var summoners := {}
 	for entry: Reader in reader.children("units"):

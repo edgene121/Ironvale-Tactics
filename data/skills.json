@@ -67,7 +67,7 @@
 	"firebolt": {
 		"name": "Firebolt", "description": "A dart of flame that armour cannot stop.",
 		"cost": 3, "target": "enemy", "range": [1, 3],
-		"effects": [{"type": "damage", "school": "magical", "power": 120, "bonus": 1}, {"type": "status", "status": "burn"}]
+		"effects": [{"type": "damage", "school": "magical", "power": 120, "bonus": 1}, {"type": "status", "status": "burn"}, {"type": "ignite"}]
 	},
 	"frost_nova": {
 		"name": "Frost Nova", "description": "Ice erupts across an area, sparing allies.",
@@ -167,7 +167,7 @@
 	"meteor": {
 		"name": "Meteor", "description": "A falling star. Nobody under it is spared.",
 		"cost": 9, "target": "cell", "range": [2, 4], "radius": 2, "affects": "all",
-		"effects": [{"type": "damage", "school": "magical", "power": 95}, {"type": "status", "status": "burn"}]
+		"effects": [{"type": "damage", "school": "magical", "power": 95}, {"type": "status", "status": "burn"}, {"type": "ignite"}]
 	},
 	"arcane_edge": {
 		"name": "Arcane Edge", "description": "A sword stroke carried on a spell.",

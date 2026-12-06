@@ -11,6 +11,7 @@ const Describe := preload("res://scripts/ui/describe.gd")
 const EnemyAI := preload("res://scripts/enemy_ai.gd")
 const HelpDialog := preload("res://scripts/ui/help_dialog.gd")
 const ThreatMap := preload("res://scripts/ai/threat_map.gd")
+const Field := preload("res://scripts/field.gd")
 const Unit := preload("res://scripts/unit.gd")
 
 enum Phase { PLAYER, ENEMY, DONE }
@@ -346,6 +347,8 @@ func refresh() -> void:
 		mission = session.skirmish.mission
 	var title: String = mission.name if mission != null else "Skirmish"
 	_headline.text = "%s  |  %s  |  %s" % [title, turns, battle.objective.describe()]
+	if battle.field.weather != null:
+		_headline.text += "  |  " + battle.field.weather.name
 	_end_turn_button.disabled = phase != Phase.PLAYER
 	if phase == Phase.PLAYER:
 		board.focus = selected
@@ -355,7 +358,11 @@ func refresh() -> void:
 
 ## Redraws what depends on where the mouse is. Commands are left alone.
 func _show_pointer() -> void:
-	var hovered: Unit = battle.unit_at(board.hover) if board.hover != BoardView.NOWHERE else null
+	var hovered: Unit = null
+	if board.hover != BoardView.NOWHERE:
+		hovered = battle.unit_at(board.hover)
+		if hovered != null and not battle.can_see(Unit.Team.PLAYER, hovered):
+			hovered = null
 	board.marks = _marks(hovered)
 	var shown: Unit = hovered if hovered != null else selected
 	panel.show_unit(shown, _support(shown))
@@ -454,6 +461,11 @@ func _forecast(action: Defs.ActionDef, cell: Vector2i) -> String:
 	var lines: Array[String] = [action.name]
 	for outcome in Actions.forecast(battle, selected, action, selected.cell, cell):
 		lines.append(Describe.outcome(outcome))
+	if battle.unit_at(cell) == null and battle.grid.is_structure(cell):
+		lines.append(Describe.structure_hit(battle.grid, cell, Actions.structure_damage(selected, action)))
+	if Actions.ignites(action):
+		var burns := battle.field.fire_spread() > 0
+		lines.append("Sets long grass and wood alight" if burns else "Nothing will burn in this weather")
 	return "\n".join(lines)
 
 
@@ -467,6 +479,14 @@ func _terrain(cell: Vector2i) -> String:
 		facts.append("movement cost %d" % terrain.costs.get("foot", 0))
 	if terrain.heal > 0:
 		facts.append("restores %d HP each turn" % terrain.heal)
+	if terrain.height > 0:
+		facts.append("high ground, +%d damage striking down" % (terrain.height * Actions.HEIGHT_DAMAGE))
+	if battle.grid.is_structure(cell):
+		facts.append("breaks after %d more damage" % battle.grid.structure_left(cell))
+	if battle.field.is_burning(cell):
+		facts.append("burning, %d damage to anyone starting a turn here" % Field.FIRE_DAMAGE)
+	elif terrain.flammable:
+		facts.append("burns")
 	return "%s: %s" % [terrain.name, ", ".join(facts)]
 
 

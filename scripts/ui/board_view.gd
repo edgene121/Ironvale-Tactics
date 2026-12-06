@@ -21,6 +21,9 @@ const DANGER_COLOR := Color(1.0, 0.2, 0.15, 0.95)
 const TEAM_COLORS := [Color("3d7bd9"), Color("c4453c")]
 ## Links between bonded heroes standing side by side.
 const BOND_COLOR := Color(0.95, 0.65, 0.85, 0.9)
+## Flames on burning ground, and the dark over cells nobody on our side can see.
+const FIRE_COLOR := Color(1.0, 0.45, 0.1, 0.85)
+const FOG_COLOR := Color(0.06, 0.07, 0.1, 0.55)
 const FLOAT_SECONDS := 1.1
 
 signal cell_clicked(cell: Vector2i)
@@ -121,6 +124,7 @@ func _draw() -> void:
 	for y in battle.grid.height:
 		for x in battle.grid.width:
 			_draw_terrain(Vector2i(x, y))
+	_draw_field()
 	for kind: String in MARK_COLORS:
 		for cell: Vector2i in marks.get(kind, []):
 			draw_rect(cell_rect(cell).grow(-1), MARK_COLORS[kind])
@@ -133,7 +137,7 @@ func _draw() -> void:
 		draw_rect(cell_rect(hover).grow(-1), Color.WHITE, false, 2.0)
 	_draw_bonds()
 	for unit in battle.units:
-		if unit.is_alive():
+		if unit.is_alive() and battle.can_see(Unit.Team.PLAYER, unit):
 			_draw_unit(unit)
 	for floater in _floaters:
 		if floater.age >= 0.0:
@@ -175,6 +179,19 @@ func _draw_terrain(cell: Vector2i) -> void:
 		"cross":
 			draw_line(at.call(0.5, 0.18), at.call(0.5, 0.82), light, 4.0)
 			draw_line(at.call(0.26, 0.38), at.call(0.74, 0.38), light, 4.0)
+		"grass":
+			for tuft: Vector2 in [Vector2(0.25, 0.35), Vector2(0.65, 0.3), Vector2(0.4, 0.75), Vector2(0.8, 0.7)]:
+				draw_line(at.call(tuft.x, tuft.y), at.call(tuft.x - 0.06, tuft.y - 0.14), light, 1.5)
+				draw_line(at.call(tuft.x, tuft.y), at.call(tuft.x + 0.06, tuft.y - 0.14), light, 1.5)
+		"stakes":
+			for stake: float in [0.18, 0.4, 0.62, 0.84]:
+				draw_colored_polygon(PackedVector2Array([
+					at.call(stake - 0.08, 0.9), at.call(stake + 0.08, 0.9), at.call(stake + 0.08, 0.25), at.call(stake, 0.1),
+					at.call(stake - 0.08, 0.25),
+				]), shade)
+		"stones":
+			for stone: Vector3 in [Vector3(0.3, 0.35, 0.12), Vector3(0.68, 0.45, 0.15), Vector3(0.4, 0.72, 0.1)]:
+				draw_circle(at.call(stone.x, stone.y), rect.size.x * stone.z, shade)
 
 
 func _draw_unit(unit: Unit) -> void:
@@ -228,3 +245,29 @@ func _draw_bonds() -> void:
 			var from := cell_rect(a.cell).get_center()
 			var to := cell_rect(b.cell).get_center()
 			draw_line(from.lerp(to, 0.3), from.lerp(to, 0.7), BOND_COLOR, 2.0 + rank * 1.5)
+
+
+## Weather, fire, cracked structures and fog of war.
+func _draw_field() -> void:
+	var field := battle.field
+	for cell: Vector2i in field.fires:
+		var rect := cell_rect(cell).grow(-1)
+		var at := func(x: float, y: float) -> Vector2: return rect.position + rect.size * Vector2(x, y)
+		for flame: float in [0.3, 0.55, 0.78]:
+			draw_colored_polygon(PackedVector2Array([
+				at.call(flame - 0.12, 0.85), at.call(flame, 0.35), at.call(flame + 0.12, 0.85),
+			]), FIRE_COLOR)
+	for cell: Vector2i in battle.grid.wear_record():
+		var rect := cell_rect(cell).grow(-1)
+		var at := func(x: float, y: float) -> Vector2: return rect.position + rect.size * Vector2(x, y)
+		draw_polyline(PackedVector2Array([
+			at.call(0.2, 0.1), at.call(0.45, 0.4), at.call(0.35, 0.6), at.call(0.6, 0.9),
+		]), Color.BLACK, 2.0)
+	if field.weather != null and field.weather.tint.a > 0.0:
+		var extent := Vector2(battle.grid.width, battle.grid.height) * tile_size()
+		draw_rect(Rect2(map_origin(), extent), field.weather.tint)
+	if field.sight() > 0:
+		for y in battle.grid.height:
+			for x in battle.grid.width:
+				if not battle.sees_cell(Unit.Team.PLAYER, Vector2i(x, y)):
+					draw_rect(cell_rect(Vector2i(x, y)), FOG_COLOR)

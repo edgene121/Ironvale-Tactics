@@ -19,6 +19,8 @@ const ZONE_DEPTH := 3
 const WATER_LEVEL := 0.55
 const MARSH_LEVEL := 0.42
 const HILL_LEVEL := 0.5
+## Open ground this dry grows long grass, which burns.
+const GRASS_LEVEL := -0.25
 const NOISE_FREQUENCY := 0.13
 ## Share of open ground seeded with trees before the woods are smoothed.
 const FOREST_SEED_CHANCE := 0.45
@@ -68,6 +70,8 @@ var _rules: SkirmishRules
 var _terrain: Dictionary
 ## Role -> symbol, copied from the rules for brevity.
 var _symbols: Dictionary
+## Cells dry enough for long grass, by index, from the last ground laid.
+var _dry := {}
 
 
 func _init(rules: SkirmishRules, terrain_table: Dictionary) -> void:
@@ -93,6 +97,7 @@ func generate(seed_value: int) -> Layout:
 	_place_shrine(rng, cells, layout.size)
 	_clear_zones(cells, layout.size)
 	_join(cells, layout.size, layout.player_anchor, layout.enemy_anchor)
+	_grow_grass(cells)
 	for y in layout.size.y:
 		layout.rows.append("".join(PackedStringArray(cells.slice(y * layout.size.x, (y + 1) * layout.size.x))))
 	var grid := Grid.new(layout.rows, _terrain)
@@ -104,11 +109,14 @@ func generate(seed_value: int) -> Layout:
 func _lay_ground(rng: RandomNumberGenerator, size: Vector2i) -> Array[String]:
 	var height := _noise(rng.randi())
 	var damp := _noise(rng.randi())
+	_dry.clear()
 	var cells: Array[String] = []
 	cells.resize(size.x * size.y)
 	for y in size.y:
 		for x in size.x:
 			var wet := damp.get_noise_2d(x, y)
+			if wet < GRASS_LEVEL:
+				_dry[y * size.x + x] = true
 			var role := "open"
 			if wet > WATER_LEVEL:
 				role = "water"
@@ -148,6 +156,13 @@ func _grow_forest(rng: RandomNumberGenerator, cells: Array[String], size: Vector
 		wooded = next
 	for i: int in wooded:
 		cells[i] = _symbols["forest"]
+
+
+## Open ground left on the dry side turns to long grass.
+func _grow_grass(cells: Array[String]) -> void:
+	for i: int in _dry:
+		if cells[i] == _symbols["open"]:
+			cells[i] = _symbols["grass"]
 
 
 static func _wooded_neighbours(wooded: Dictionary, index: int, size: Vector2i) -> int:

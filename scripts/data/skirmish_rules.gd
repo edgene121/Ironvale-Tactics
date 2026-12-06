@@ -6,9 +6,11 @@ const Objective := preload("res://scripts/objective.gd")
 const Reader := preload("res://scripts/data/data_reader.gd")
 
 ## The kinds of ground the map generator lays out, each given a terrain symbol.
-const ROLES: Array[String] = ["open", "forest", "hill", "wall", "marsh", "water", "shrine"]
+const ROLES: Array[String] = ["open", "forest", "hill", "wall", "marsh", "water", "shrine", "grass"]
 ## Roles the generator relies on being walkable, or on blocking the way.
-const WALKABLE: Array[String] = ["open", "forest", "hill", "marsh", "shrine"]
+const WALKABLE: Array[String] = ["open", "forest", "hill", "marsh", "shrine", "grass"]
+## The weather key for none in particular.
+const CLEAR := "clear"
 const BLOCKING: Array[String] = ["wall", "water"]
 
 
@@ -31,9 +33,12 @@ var leaders := {}
 var objectives := {}
 ## Role -> terrain symbol.
 var terrain := {}
+## Weather id -> how often it is drawn, relative to the others. "clear" is
+## a battle with no weather in particular.
+var weather := {}
 
 
-func _init(reader: Reader, terrain_table: Dictionary, classes: Dictionary) -> void:
+func _init(reader: Reader, terrain_table: Dictionary, classes: Dictionary, weather_table := {}) -> void:
 	var levels := reader.keyed_children("difficulties")
 	for id: String in levels:
 		var entry: Reader = levels[id]
@@ -60,6 +65,9 @@ func _init(reader: Reader, terrain_table: Dictionary, classes: Dictionary) -> vo
 		reader.error("some objective needs a weight above zero")
 	if objectives.get("defeat_leader", 0) > 0 and leaders.is_empty():
 		reader.error("'defeat_leader' needs at least one leader")
+	weather = reader.int_map("weather", [CLEAR] + weather_table.keys(), {CLEAR: 1})
+	if weather.values().any(func(weight: int) -> bool: return weight < 0):
+		reader.error("weather weights cannot be negative")
 	_read_terrain(reader.child("terrain") as Reader, terrain_table)
 	reader.finish()
 

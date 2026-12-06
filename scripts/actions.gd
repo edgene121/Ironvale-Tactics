@@ -10,6 +10,9 @@ const Defs := preload("res://scripts/data/defs.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
 const Unit := preload("res://scripts/unit.gd")
 
+## Damage added per level of height the attacker has over its target.
+const HEIGHT_DAMAGE := 2
+
 
 ## Everything one action will do to one unit.
 class Outcome:
@@ -57,15 +60,20 @@ static func can_target(
 	match action.target:
 		"enemy":
 			var foe := _occupant(battle, actor, origin, target)
-			return foe != null and foe.team != actor.team
+			if foe == null:
+				return battle.grid.is_structure(target) and structure_damage(actor, action) > 0
+			return foe.team != actor.team and battle.can_see(actor.team, foe)
 		"ally":
 			var friend := _occupant(battle, actor, origin, target)
 			return friend != null and friend.team == actor.team
 		"self":
 			return not affected(battle, actor, action, origin, target).is_empty()
-	# An area aimed at a cell must catch someone besides the actor.
+	# An area aimed at a cell must catch someone besides the actor, or set
+	# something alight.
 	var caught := affected(battle, actor, action, origin, target)
-	return caught.any(func(unit: Unit) -> bool: return unit != actor)
+	if caught.any(func(unit: Unit) -> bool: return unit != actor):
+		return true
+	return ignites(action) and battle.grid.cells_within(target, 0, action.radius).any(battle.field.can_burn)
 
 
 ## Cells that may be chosen when `actor` acts from `origin`.
@@ -171,6 +179,10 @@ static func damage_of(
 	var strength_bonus := 0
 	if physical:
 		protection = target.defense + battle.grid.defense_at(outcome.cell)
+	var height := battle.grid.height_at(origin) - battle.grid.height_at(outcome.cell)
+	strength_bonus += maxi(height, 0) * HEIGHT_DAMAGE
+	if physical and Grid.distance(origin, outcome.cell) > 1:
+		strength_bonus += battle.field.ranged_damage()
 	var rules := battle.bonds.rules
 	if rules != null:
 		strength_bonus = rules.damage_bonus(battle.support_rank(actor, origin))
@@ -178,6 +190,21 @@ static func damage_of(
 	@warning_ignore("integer_division")
 	return maxi(effect.bonus + strength * power / 100 + strength_bonus - protection, 1)
 
+
+
+## Damage `action` does to an empty wall or gate; zero when it cannot harm one.
+static func structure_damage(actor: Unit, action: Defs.ActionDef) -> int:
+	var total := 0
+	for effect in action.effects:
+		if effect.kind == "damage":
+			var strength := actor.attack if effect.school == "physical" else actor.magic
+			@warning_ignore("integer_division")
+			total += maxi(effect.bonus + strength * effect.power / 100, 1)
+	return total
+
+
+static func ignites(action: Defs.ActionDef) -> bool:
+	return action.effects.any(func(effect: Defs.EffectDef) -> bool: return effect.kind == "ignite")
 
 ## Slides the target directly away from `origin` until something stops it.
 static func _push_destination(

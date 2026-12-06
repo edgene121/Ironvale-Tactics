@@ -1,0 +1,18 @@
+{
+	"rain": {
+		"name": "Rain", "description": "Bowstrings slacken and nothing will burn.",
+		"tint": "3a5a8a30", "ranged_damage": -2, "fire_spread": 0
+	},
+	"fog": {
+		"name": "Fog", "description": "Nobody sees further than three cells, friend or foe.",
+		"tint": "d0d4d860", "sight": 3
+	},
+	"snow": {
+		"name": "Snow", "description": "Deep drifts take a step off everyone's march.",
+		"tint": "f0f4ff40", "movement": -1
+	},
+	"dry": {
+		"name": "Dry spell", "description": "Tinder-dry ground: fire runs two cells a round.",
+		"tint": "d8a04020", "fire_spread": 2
+	}
+}

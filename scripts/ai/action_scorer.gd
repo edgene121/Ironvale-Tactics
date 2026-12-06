@@ -3,6 +3,7 @@ extends RefCounted
 
 const Actions := preload("res://scripts/actions.gd")
 const Battle := preload("res://scripts/battle.gd")
+const Field := preload("res://scripts/field.gd")
 const Defs := preload("res://scripts/data/defs.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
 const ThreatMap := preload("res://scripts/ai/threat_map.gd")
@@ -22,6 +23,8 @@ const SUMMON_ATTACK_WEIGHT := 1.0
 const SUMMON_DISTANCE_WEIGHT := 0.5
 ## A boss rising in a new form is far from finished.
 const PHASE_DISCOUNT := 0.5
+## Worth of setting fire under a unit, per point of fire damage.
+const FIRE_WEIGHT := 1.5
 
 
 static func score(
@@ -32,6 +35,8 @@ static func score(
 	var summon := action.summon_effect()
 	if summon != null:
 		total += _summon_value(battle, actor, summon, target)
+	if Actions.ignites(action):
+		total += _fire_value(battle, actor, action, origin, target)
 	for outcome in Actions.forecast(battle, actor, action, origin, target):
 		var friendly := outcome.unit.team == actor.team
 		var effect := _harm(outcome) * (-FRIENDLY_FIRE_WEIGHT if friendly else 1.0)
@@ -112,6 +117,22 @@ static func _is_engaged(battle: Battle, unit: Unit, cell: Vector2i, threat: Thre
 			return other.is_alive() and other.team != unit.team and Grid.distance(cell, other.cell) <= reach
 	)
 
+
+
+## Fire lit under opponents is good, under friends bad; it burns them both
+## at the start of their next turn.
+static func _fire_value(
+	battle: Battle, actor: Unit, action: Defs.ActionDef, origin: Vector2i, target: Vector2i
+) -> float:
+	if battle.field.fire_spread() == 0:
+		return 0.0
+	var centre := origin if action.target == "self" else target
+	var value := 0.0
+	for cell in battle.grid.cells_within(centre, 0, action.radius):
+		var standing := battle.unit_at(cell)
+		if standing != null and standing != actor and battle.field.can_burn(cell):
+			value += Field.FIRE_DAMAGE * FIRE_WEIGHT * (-1.0 if standing.team == actor.team else 1.0)
+	return value
 
 static func _push_value(battle: Battle, outcome: Actions.Outcome) -> float:
 	if not outcome.pushed:

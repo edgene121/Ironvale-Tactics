@@ -9,11 +9,14 @@ var width := 0
 var height := 0
 var _rows: PackedStringArray = []
 var _terrain := {}
+## Structure cell -> damage it has taken so far.
+var _wear := {}
 
 
 func _init(rows: PackedStringArray, terrain_table: Dictionary) -> void:
 	assert(not rows.is_empty(), "A map needs at least one row")
-	_rows = rows
+	# A copy, so that burning and breaking ground leaves the mission's map alone.
+	_rows = rows.duplicate()
 	_terrain = terrain_table
 	height = rows.size()
 	width = rows[0].length()
@@ -46,6 +49,45 @@ func defense_at(cell: Vector2i) -> int:
 
 func healing_at(cell: Vector2i) -> int:
 	return terrain_at(cell).heal
+
+
+func height_at(cell: Vector2i) -> int:
+	return terrain_at(cell).height if contains(cell) else 0
+
+
+## The map as it stands now, burnt and broken ground included.
+func rows() -> PackedStringArray:
+	return _rows.duplicate()
+
+
+func set_terrain(cell: Vector2i, symbol: String) -> void:
+	assert(_terrain.has(symbol), "Unknown terrain")
+	var row := _rows[cell.y]
+	_rows[cell.y] = row.substr(0, cell.x) + symbol + row.substr(cell.x + 1)
+	_wear.erase(cell)
+
+
+func is_structure(cell: Vector2i) -> bool:
+	return contains(cell) and terrain_at(cell).durability > 0
+
+
+## Damage a structure can still take before it breaks.
+func structure_left(cell: Vector2i) -> int:
+	return terrain_at(cell).durability - _wear.get(cell, 0)
+
+
+## Damages a structure. Returns true when it broke.
+func wear(cell: Vector2i, amount: int) -> bool:
+	_wear[cell] = _wear.get(cell, 0) + amount
+	if structure_left(cell) > 0:
+		return false
+	set_terrain(cell, terrain_at(cell).breaks_into)
+	return true
+
+
+## Structure cell -> damage taken, for saving.
+func wear_record() -> Dictionary:
+	return _wear.duplicate()
 
 
 ## Cells on the map whose distance from `center` is within [near, far].

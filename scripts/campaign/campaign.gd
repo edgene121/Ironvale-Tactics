@@ -125,6 +125,7 @@ static func build_battle(
 	var battle := Battle.new(Grid.new(mission.rows, game_data.terrain))
 	battle.mission_id = mission.id
 	battle.objective = mission.objective
+	battle.field.weather = mission.weather
 	for i in mini(party.size(), mission.deployment.size()):
 		battle.add_unit(Unit.new(party[i], Unit.Team.PLAYER, mission.deployment[i]))
 	for spawn in mission.enemies:

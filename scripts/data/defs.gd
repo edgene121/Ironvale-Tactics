@@ -8,9 +8,9 @@ const MOVE_TYPES: Array[String] = ["foot", "beast"]
 const SCHOOLS: Array[String] = ["physical", "magical"]
 const TARGETS: Array[String] = ["enemy", "ally", "self", "cell"]
 const AFFECTS: Array[String] = ["enemies", "allies", "all"]
-const EFFECTS: Array[String] = ["damage", "heal", "restore_sp", "push", "status", "cleanse", "summon"]
+const EFFECTS: Array[String] = ["damage", "heal", "restore_sp", "push", "status", "cleanse", "summon", "ignite"]
 ## Decorations the board knows how to draw over a terrain colour.
-const PATTERNS: Array[String] = ["", "trees", "mound", "bricks", "waves", "reeds", "cross"]
+const PATTERNS: Array[String] = ["", "trees", "mound", "bricks", "waves", "reeds", "cross", "grass", "stakes", "stones"]
 const MODIFIABLE: Array[String] = ["attack", "magic", "defense", "resistance", "movement"]
 const BLOCKS: Array[String] = ["move", "skill", "act"]
 const SLOTS: Array[String] = ["weapon", "armor", "accessory", "consumable"]
@@ -28,6 +28,15 @@ class TerrainDef:
 	var defense := 0
 	## Hit points recovered by a unit that starts its turn here.
 	var heal := 0
+	## Height above the plain. Striking down from higher ground hits harder.
+	var height := 0
+	## Ground that catches fire, and what it becomes once burnt out.
+	var flammable := false
+	var burns_into := ""
+	## Damage a structure takes before it breaks, and what it leaves behind.
+	## Zero for ground that cannot be broken.
+	var durability := 0
+	var breaks_into := ""
 
 	func _init(id: String, reader: Reader) -> void:
 		symbol = id
@@ -42,6 +51,43 @@ class TerrainDef:
 				reader.error("movement cost must be at least 1")
 		defense = reader.integer("defense", 0)
 		heal = reader.integer("heal", 0)
+		height = reader.integer("height", 0)
+		burns_into = reader.text("burns_into", "")
+		flammable = burns_into != ""
+		durability = reader.integer("durability", 0)
+		breaks_into = reader.text("breaks_into", "")
+		if (durability > 0) != (breaks_into != ""):
+			reader.error("a structure needs both 'durability' and 'breaks_into'")
+		reader.finish()
+
+
+## Weather over a whole battle.
+class WeatherDef:
+	var id: String
+	var name: String
+	var description: String
+	## Laid over the map.
+	var tint: Color
+	## How far a unit sees, in cells. Zero means everything is in view.
+	var sight := 0
+	## Added to every unit's movement.
+	var movement := 0
+	## Added to the damage of physical attacks made from beyond arm's reach.
+	var ranged_damage := 0
+	## Cells a fire spreads each round; zero means nothing catches fire.
+	var fire_spread := 1
+
+	func _init(weather_id: String, reader: Reader) -> void:
+		id = weather_id
+		name = reader.text("name")
+		description = reader.text("description")
+		tint = Color.from_string(reader.text("tint", "00000000"), Color.TRANSPARENT)
+		sight = reader.integer("sight", 0)
+		movement = reader.integer("movement", 0)
+		ranged_damage = reader.integer("ranged_damage", 0)
+		fire_spread = reader.integer("fire_spread", 1)
+		if sight < 0 or fire_spread < 0:
+			reader.error("'sight' and 'fire_spread' cannot be negative")
 		reader.finish()
 
 

@@ -93,6 +93,8 @@ func refresh() -> void:
 		UiKit.paragraph("Objective: " + mission.objective.describe(), UiKit.ACCENT),
 		UiKit.paragraph("Enemies: " + Describe.enemy_roster(mission)),
 	])
+	if mission.weather != null:
+		_details.add_child(UiKit.paragraph(Describe.weather(mission.weather)))
 	if not mission.waves.is_empty():
 		_details.add_child(UiKit.paragraph("More will arrive during the battle.", UiKit.BAD))
 	_details.add_child(UiKit.paragraph("Reward: %d gold" % mission.reward_gold, UiKit.GOOD))

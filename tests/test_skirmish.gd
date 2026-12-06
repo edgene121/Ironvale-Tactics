@@ -156,3 +156,17 @@ func test_skirmishes_play_to_a_decision() -> void:
 
 static func _cells(skirmish: Skirmish) -> Array:
 	return skirmish.mission.enemies.map(func(spawn: Variant) -> Vector2i: return spawn.cell)
+
+
+func test_weather_comes_with_the_seed() -> void:
+	var skies := {}
+	var grassy := 0
+	for i in SEEDS:
+		var mission := plan(str(i)).mission
+		skies[mission.weather.id if mission.weather != null else "clear"] = true
+		if "".join(mission.rows).contains(data.skirmish_rules.terrain["grass"]):
+			grassy += 1
+	equal(skies.size(), data.weather.size() + 1, "every weather, and clear skies")
+	check(grassy > SEEDS / 3, "long grass is common")
+	var first := plan("storm", "easy").mission.weather
+	equal(plan("storm", "brutal").mission.weather, first, "the difficulty does not change the sky")

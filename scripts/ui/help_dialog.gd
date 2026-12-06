@@ -7,6 +7,7 @@ const SECTIONS := {
 	"Growth": "Fighting and helping allies earns experience. Levels raise stats and teach new skills. Heroes who fall are carried home, but a lost mission has to be fought again.",
 	"Promotion": "From level 6 each hero can take up one of two advanced classes on the company screen. The choice is final; stats and skills are kept, and the new class brings a skill and equipment of its own.",
 	"Bonds": "Heroes who act next to each other, or heal one another, build a bond. A bond rank gives both a little extra damage and protection while they stand side by side, and a short talk in camp.",
+	"Ground and weather": "Striking down from a hill adds damage. Fire skills set long grass and palisades alight; fire spreads every round and burns anyone who starts a turn in it. Palisades can be attacked until they break. Rain dampens arrows and puts out fire, snow slows everyone, and in fog neither side sees more than a few cells away.",
 	"Skirmish": "A one-off battle on a map generated from a seed: the same seed always gives the same ground. Your company keeps the experience, bonds and gold it wins there.",
 	"Mouse": "Left click selects, moves and targets. Right click backs out. Hover over an enemy to see the ground it threatens.",
 	"Keys": "A attack, 1-9 skills and items, W wait, U undo move, Tab next hero, Space end turn, R restart mission, Esc back or menu.",

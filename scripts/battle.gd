@@ -7,6 +7,7 @@ const Bonds := preload("res://scripts/bonds.gd")
 const Character := preload("res://scripts/character.gd")
 const Defs := preload("res://scripts/data/defs.gd")
 const Experience := preload("res://scripts/experience.gd")
+const Field := preload("res://scripts/field.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
 const Inventory := preload("res://scripts/inventory.gd")
 const Objective := preload("res://scripts/objective.gd")
@@ -31,6 +32,8 @@ class Wave:
 
 
 var grid: Grid
+## Weather and fire.
+var field: Field
 var objective := Objective.new()
 ## Empty for battles that do not belong to a mission.
 var mission_id := ""
@@ -47,6 +50,7 @@ var turn := 1
 
 func _init(battle_grid: Grid) -> void:
 	grid = battle_grid
+	field = Field.new(grid)
 
 
 func add_unit(unit: Unit) -> void:
@@ -89,6 +93,30 @@ func blocked_for(unit: Unit) -> Dictionary:
 	return blocked
 
 
+## How far `unit` can walk this turn, the weather included.
+func movement_of(unit: Unit) -> int:
+	return maxi(unit.movement + field.movement_change(), 1)
+
+
+## Whether `team` can see `unit`: its own side always, others only within
+## sight of one of the team's units when the weather limits it.
+func can_see(team: Unit.Team, unit: Unit) -> bool:
+	var reach := field.sight()
+	if reach == 0 or unit.team == team:
+		return true
+	return units.any(func(other: Unit) -> bool:
+		return other.is_alive() and other.team == team and Grid.distance(other.cell, unit.cell) <= reach
+	)
+
+
+## Whether any unit of `team` can see `cell`.
+func sees_cell(team: Unit.Team, cell: Vector2i) -> bool:
+	var reach := field.sight()
+	return reach == 0 or units.any(func(other: Unit) -> bool:
+		return other.is_alive() and other.team == team and Grid.distance(other.cell, cell) <= reach
+	)
+
+
 ## Cells where `unit` may end its move. Allies can be passed but not stood on.
 func destinations(unit: Unit) -> Array[Vector2i]:
 	var result: Array[Vector2i] = []
@@ -97,7 +125,7 @@ func destinations(unit: Unit) -> Array[Vector2i]:
 	if unit.is_prevented("move"):
 		result.append(unit.cell)
 		return result
-	for cell: Vector2i in grid.search(unit.cell, unit.movement, unit.move_type, blocked_for(unit)):
+	for cell: Vector2i in grid.search(unit.cell, movement_of(unit), unit.move_type, blocked_for(unit)):
 		var occupant := unit_at(cell)
 		if occupant == null or occupant == unit:
 			result.append(cell)
@@ -164,6 +192,8 @@ func use(actor: Unit, action: Defs.ActionDef, target: Vector2i) -> bool:
 	Actions.apply(self, outcomes)
 	for outcome in outcomes:
 		_report(actor, outcome)
+	_strike_structure(actor, action, target)
+	_set_alight(actor, action, target)
 	_drain(actor, outcomes)
 	var summon := action.summon_effect()
 	if summon != null:
@@ -242,6 +272,8 @@ func end_turn() -> void:
 	else:
 		active_team = Unit.Team.PLAYER
 		turn += 1
+		for cell in field.pass_round():
+			message.emit("The fire at %s burns out" % cell)
 		if is_over():
 			return
 		_admit_reinforcements()
@@ -282,6 +314,14 @@ func _free_cell_near(cell: Vector2i, move_type: String) -> Vector2i:
 func _begin_turn(unit: Unit) -> void:
 	unit.reset_turn()
 	unit.restore_sp(SP_PER_TURN)
+	if field.is_burning(unit.cell):
+		unit.take_damage(Field.FIRE_DAMAGE)
+		unit_affected.emit(unit.cell, "damage", "-%d" % Field.FIRE_DAMAGE)
+		message.emit("%s is caught in the flames" % unit.name)
+		if not unit.is_alive():
+			message.emit("%s falls" % unit.name)
+			_settle_falls()
+			return
 	var ground := mini(grid.healing_at(unit.cell), unit.max_hp - unit.hp)
 	if ground > 0:
 		unit.heal(ground)
@@ -402,3 +442,27 @@ func _settle_falls() -> void:
 		if unit.is_alive() and unit.summoner != null and not unit.summoner.is_alive():
 			unit.take_damage(unit.hp)
 			message.emit("%s crumbles to dust" % unit.name)
+
+
+## An attack aimed at an empty structure wears it down, and may break it.
+func _strike_structure(actor: Unit, action: Defs.ActionDef, target: Vector2i) -> void:
+	if unit_at(target) != null or not grid.is_structure(target):
+		return
+	var amount := Actions.structure_damage(actor, action)
+	var name := grid.terrain_at(target).name
+	if grid.wear(target, amount):
+		unit_affected.emit(target, "damage", "Broken")
+		message.emit("%s breaks the %s" % [actor.name, name.to_lower()])
+	else:
+		unit_affected.emit(target, "damage", "-%d" % amount)
+		message.emit("%s strikes the %s (%d left)" % [actor.name, name.to_lower(), grid.structure_left(target)])
+
+
+## Fire-bearing actions set flammable ground in their area alight.
+func _set_alight(actor: Unit, action: Defs.ActionDef, target: Vector2i) -> void:
+	if not Actions.ignites(action):
+		return
+	var centre := actor.cell if action.target == "self" else target
+	for cell in field.ignite(grid.cells_within(centre, 0, action.radius)):
+		unit_affected.emit(cell, "status", "Fire")
+		message.emit("The %s at %s catches fire" % [grid.terrain_at(cell).name.to_lower(), cell])

@@ -1,5 +1,6 @@
 extends RefCounted
-## Where the opponents of one team could strike on their next turn.
+## Where the opponents of one team could strike on their next turn, counting
+## only opponents the team can see.
 
 const Actions := preload("res://scripts/actions.gd")
 const Battle := preload("res://scripts/battle.gd")
@@ -13,7 +14,8 @@ var _reach := {}
 func _init(battle: Battle, team: Unit.Team) -> void:
 	_battle = battle
 	for opponent in battle.units:
-		if opponent.is_alive() and opponent.team != team and not opponent.is_prevented("act"):
+		var seen := opponent.is_alive() and battle.can_see(team, opponent)
+		if seen and opponent.team != team and not opponent.is_prevented("act"):
 			_reach[opponent] = threatened_by(battle, opponent)
 
 
@@ -21,7 +23,7 @@ func _init(battle: Battle, team: Unit.Team) -> void:
 static func threatened_by(battle: Battle, unit: Unit) -> Dictionary:
 	var origins: Array = [unit.cell]
 	if not unit.is_prevented("move") and unit.behavior != "hold":
-		origins = battle.grid.search(unit.cell, unit.movement, unit.move_type, battle.blocked_for(unit)).keys()
+		origins = battle.grid.search(unit.cell, battle.movement_of(unit), unit.move_type, battle.blocked_for(unit)).keys()
 	var cells := {}
 	for origin: Vector2i in origins:
 		for cell in battle.grid.cells_within(origin, unit.min_range, unit.max_range):

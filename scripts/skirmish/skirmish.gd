@@ -64,7 +64,8 @@ func _init(
 	var difficulty_index := data.skirmish_rules.difficulties.find(difficulty)
 	_squad_rng.seed = seed_value * SQUAD_STREAM + difficulty_index * DIFFICULTY_STREAM + level()
 	mission = MissionDef.new(
-		"", Reader.new(_describe(), "skirmish %s" % seed_text, errors), data.terrain, data.classes, data.items
+		"", Reader.new(_describe(), "skirmish %s" % seed_text, errors), data.terrain, data.classes, data.items,
+		data.weather
 	)
 	for problem in errors:
 		push_error("Skirmish generator: " + problem)
@@ -120,6 +121,10 @@ func _describe() -> Dictionary:
 	source["objective"] = _objective(objective, goal, source["deployment"][0])
 	if objective == "survive":
 		source["reinforcements"] = _waves(source["objective"]["turns"])
+	# Drawn last, so that the weather never changes the rest of the battle.
+	var sky := _draw_weather()
+	if sky != SkirmishRules.CLEAR:
+		source["weather"] = sky
 	return source
 
 
@@ -169,6 +174,21 @@ func _draw_objective() -> String:
 		if roll <= 0:
 			return kind
 	return "rout"
+
+
+func _draw_weather() -> String:
+	var weights: Dictionary = data.skirmish_rules.weather
+	var total := 0
+	for sky: String in weights:
+		total += weights[sky]
+	if total <= 0:
+		return SkirmishRules.CLEAR
+	var roll := _map_rng.randi_range(1, total)
+	for sky: String in weights:
+		roll -= weights[sky]
+		if roll <= 0:
+			return sky
+	return SkirmishRules.CLEAR
 
 
 ## A cell near the far edge for a "reach" fight.

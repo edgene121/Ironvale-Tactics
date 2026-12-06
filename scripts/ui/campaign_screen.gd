@@ -109,6 +109,8 @@ func _show_mission(page: VBoxContainer, mission: MissionDef) -> void:
 		UiKit.paragraph("Objective: " + mission.objective.describe(), UiKit.ACCENT),
 		UiKit.paragraph("Enemies sighted: " + Describe.enemy_roster(mission, session.campaign.flags())),
 	])
+	if mission.weather != null:
+		page.add_child(UiKit.paragraph(Describe.weather(mission.weather)))
 	if not mission.waves.is_empty():
 		page.add_child(UiKit.paragraph("Scouts warn that more are on the way.", UiKit.BAD))
 	var reward := "Reward: %d gold" % mission.reward_gold

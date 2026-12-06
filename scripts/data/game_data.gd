@@ -10,12 +10,16 @@ const BondRules := preload("res://scripts/data/bond_rules.gd")
 const SkirmishRules := preload("res://scripts/data/skirmish_rules.gd")
 
 const DIRECTORY := "res://data"
-const TABLES: Array[String] = ["terrain", "statuses", "skills", "items", "classes", "bonds", "skirmish"]
+const TABLES: Array[String] = [
+	"terrain", "weather", "statuses", "skills", "items", "classes", "bonds", "skirmish"
+]
 
 ## Null when the tables given had none, as in tests that do not need them.
 var bond_rules: BondRules
 var skirmish_rules: SkirmishRules
 var terrain := {}
+## Weather id -> WeatherDef.
+var weather := {}
 var statuses := {}
 var skills := {}
 var items := {}
@@ -52,6 +56,8 @@ func load_directory(directory := DIRECTORY) -> bool:
 ## `tables` maps a table name to its parsed JSON, so tests can supply their own.
 func load_tables(tables: Dictionary) -> bool:
 	_parse(tables, "terrain", terrain, Defs.TerrainDef.new)
+	_link_terrain()
+	_parse(tables, "weather", weather, Defs.WeatherDef.new)
 	_parse(tables, "statuses", statuses, Defs.StatusDef.new)
 	_parse(tables, "skills", skills, Defs.ActionDef.new.bind(statuses))
 	_parse(tables, "items", items, Defs.ItemDef.new.bind(statuses))
@@ -61,8 +67,10 @@ func load_tables(tables: Dictionary) -> bool:
 	if tables.has("bonds"):
 		bond_rules = BondRules.new(Reader.new(tables["bonds"], "bonds", errors), classes)
 	if tables.has("skirmish"):
-		skirmish_rules = SkirmishRules.new(Reader.new(tables["skirmish"], "skirmish", errors), terrain, classes)
-	_parse(tables, "missions", missions, MissionDef.new.bind(terrain, classes, items))
+		skirmish_rules = SkirmishRules.new(
+			Reader.new(tables["skirmish"], "skirmish", errors), terrain, classes, weather
+		)
+	_parse(tables, "missions", missions, MissionDef.new.bind(terrain, classes, items, weather))
 	if tables.has("campaign"):
 		_read_campaign(Reader.new(tables["campaign"], "campaign", errors))
 	return errors.is_empty()
@@ -117,6 +125,14 @@ func _check_company(reader: Reader) -> void:
 		var voice := member.class_def.root().id
 		if bond_rules != null and not bond_rules.talks.has(voice):
 			reader.error("bonds have no talks for a %s like %s" % [voice, member.name])
+
+
+## Burnt and broken ground must turn into terrain that exists.
+func _link_terrain() -> void:
+	for ground: Defs.TerrainDef in terrain.values():
+		for next in [ground.burns_into, ground.breaks_into]:
+			if next != "" and not terrain.has(next):
+				errors.append("terrain.%s: unknown terrain '%s'" % [ground.symbol, next])
 
 
 ## Points each summoning at the class it calls up.

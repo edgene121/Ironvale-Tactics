@@ -22,6 +22,7 @@
 		{"class": "warg", "level": 8, "at": [8, 8]},
 		{"class": "raider", "level": 8, "at": [10, 4]}
 	],
+	"weather": "snow",
 	"objective": {"type": "reach", "cell": [14, 1], "turn_limit": 10},
 	"reward": {"gold": 300, "items": {"great_potion": 1, "ether": 1}}
 }
