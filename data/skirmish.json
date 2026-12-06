@@ -1,0 +1,14 @@
+{
+	"difficulties": {
+		"easy": {"name": "Easy", "level": -2, "strength": 70, "gold": 60},
+		"normal": {"name": "Normal", "level": -1, "strength": 100, "gold": 100},
+		"hard": {"name": "Hard", "level": 0, "strength": 130, "gold": 160},
+		"brutal": {"name": "Brutal", "level": 1, "strength": 170, "gold": 240}
+	},
+	"troops": {"raider": 3, "marksman": 3, "warg": 3, "shaman": 4, "brute": 5},
+	"leaders": {"warlord": 7},
+	"objectives": {"rout": 4, "defeat_leader": 2, "survive": 2, "reach": 2},
+	"terrain": {
+		"open": ".", "forest": "f", "hill": "h", "wall": "#", "marsh": "~", "water": "w", "shrine": "+"
+	}
+}
