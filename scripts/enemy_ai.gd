@@ -69,10 +69,15 @@ static func next_plan(battle: Battle) -> Plan:
 	for unit: Unit in ready:
 		_update_alert(battle, unit)
 		var plan := _best_action(battle, unit, threat)
+		# The badly hurt of a cautious commander only stay to finish someone.
+		if plan != null and _is_falling_back(battle, unit) and not _kills(battle, plan):
+			plan = null
 		if plan != null and (best == null or plan.score > best.score):
 			best = plan
 	if best != null:
 		return best
+	if _is_falling_back(battle, ready[0]):
+		return _fall_back(battle, ready[0], threat)
 	return _reposition(battle, ready[0], threat)
 
 
@@ -101,12 +106,53 @@ static func _update_alert(battle: Battle, unit: Unit) -> void:
 	)
 
 
-static func _is_stationary(unit: Unit) -> bool:
-	return unit.behavior == "hold" or (unit.behavior == "guard" and not unit.alerted)
+static func _is_stationary(battle: Battle, unit: Unit) -> bool:
+	if unit.behavior == "hold" or (unit.behavior == "guard" and not unit.alerted):
+		return true
+	return _is_holding(battle, unit)
+
+
+## A defensive commander keeps unhurt units in place until a foe they can see
+## comes within its holding distance.
+static func _is_holding(battle: Battle, unit: Unit) -> bool:
+	var mood := ActionScorer.commander_of(battle, unit)
+	if mood == null or mood.holds == 0 or unit.hp < unit.max_hp:
+		return false
+	return not battle.units.any(func(other: Unit) -> bool:
+		return (
+			other.is_alive() and other.team != unit.team and battle.can_see(unit.team, other)
+			and Grid.distance(unit.cell, other.cell) <= mood.holds
+		)
+	)
+
+
+## Whether `unit` is hurt badly enough that its commander pulls it back.
+static func _is_falling_back(battle: Battle, unit: Unit) -> bool:
+	var mood := ActionScorer.commander_of(battle, unit)
+	return mood != null and unit.hp * 100 < unit.max_hp * mood.retreat_below
+
+
+static func _kills(battle: Battle, plan: Plan) -> bool:
+	if plan.action == null:
+		return false
+	var outcomes := Actions.forecast(battle, plan.unit, plan.action, plan.destination, plan.target)
+	return outcomes.any(func(outcome: Actions.Outcome) -> bool:
+		return outcome.kills and outcome.unit.team != plan.unit.team
+	)
+
+
+## The safest cell within reach, for a unit pulled back.
+static func _fall_back(battle: Battle, unit: Unit, threat: ThreatMap) -> Plan:
+	var best := Plan.new(unit, unit.cell, -INF)
+	for cell in _candidate_cells(battle, unit):
+		var score := _position_score(battle, unit, cell, threat)
+		if score > best.score:
+			best = Plan.new(unit, cell, score)
+	return best
 
 
 static func _candidate_cells(battle: Battle, unit: Unit) -> Array[Vector2i]:
-	if _is_stationary(unit) or unit.has_moved:
+	if _is_stationary(battle, unit) or unit.has_moved:
 		return [unit.cell]
 	return battle.destinations(unit)
 
@@ -132,13 +178,17 @@ static func _best_action(battle: Battle, unit: Unit, threat: ThreatMap) -> Plan:
 ## How comfortable a cell is to end the turn on.
 static func _position_score(battle: Battle, unit: Unit, cell: Vector2i, threat: ThreatMap) -> float:
 	var healing := mini(battle.grid.healing_at(cell), unit.max_hp - unit.hp)
-	var score := battle.cover(unit, cell) * COVER_WEIGHT + healing
+	var mood := ActionScorer.commander_of(battle, unit)
+	var cover_weight := COVER_WEIGHT * (mood.cover / 100.0 if mood != null else 1.0)
+	var score := battle.cover(unit, cell) * cover_weight + healing
 	score += battle.support_rank(unit, cell) * SUPPORT_WEIGHT
 	if battle.field.is_burning(cell):
 		score -= Field.FIRE_DAMAGE * FIRE_AVERSION
 	var danger := threat.expected_damage(unit, cell)
 	# The wounded think harder about where they stand.
 	var caution := unit.character.class_def.caution / 100.0 * (2.0 - float(unit.hp) / unit.max_hp)
+	if mood != null:
+		caution *= mood.caution / 100.0
 	score -= danger * caution * EXPOSURE_WEIGHT
 	if danger >= unit.hp:
 		score -= DEATH_PENALTY * caution
@@ -147,7 +197,7 @@ static func _position_score(battle: Battle, unit: Unit, cell: Vector2i, threat: 
 
 ## Nothing to hit: walk towards where the unit will next be useful.
 static func _reposition(battle: Battle, unit: Unit, threat: ThreatMap) -> Plan:
-	if _is_stationary(unit):
+	if _is_stationary(battle, unit):
 		return Plan.new(unit, unit.cell)
 	var goals := _patients(battle, unit)
 	if goals.is_empty():

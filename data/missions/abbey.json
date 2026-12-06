@@ -23,6 +23,7 @@
 		{"class": "dark_knight", "level": 7, "at": [12, 4]},
 		{"class": "harpy", "level": 6, "at": [14, 9]}
 	],
+	"commander": "defensive",
 	"objective": {"type": "defeat_leader"},
 	"reward": {"gold": 320, "items": {"remedy": 2}}
 }

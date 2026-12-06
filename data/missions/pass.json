@@ -27,6 +27,7 @@
 			{"name": "Tail Warg", "class": "warg", "level": 5, "at": [0, 3]}
 		]}
 	],
+	"commander": "defensive",
 	"objective": {"type": "reach", "cell": [14, 4], "turn_limit": 14},
 	"reward": {"gold": 360, "items": {"march_boots": 1, "fire_flask": 2}}
 }

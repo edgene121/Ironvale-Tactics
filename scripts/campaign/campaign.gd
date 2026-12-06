@@ -10,6 +10,7 @@ const GameData := preload("res://scripts/data/game_data.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
 const Inventory := preload("res://scripts/inventory.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
+const Objective := preload("res://scripts/objective.gd")
 const RouteDef := preload("res://scripts/data/route_def.gd")
 const Unit := preload("res://scripts/unit.gd")
 
@@ -28,6 +29,8 @@ class Report:
 	var advances: Array[Character.Advance] = []
 	## Bonds that reached a new rank.
 	var milestones: Array[Bonds.Milestone] = []
+	## Names of heroes lost for good, under permadeath.
+	var fallen: Array[String] = []
 	## Names of heroes now able to choose a promotion.
 	var promotable: Array[String] = []
 	## Material -> number taken from the fallen.
@@ -52,11 +55,14 @@ var bonds: Bonds
 var trained: Array[String] = []
 ## Names of mercenaries hired so far.
 var hired: Array[String] = []
+## The difficulty chosen when the campaign began; null only without data for it.
+var mode: Defs.DifficultyDef
 
 
-## Begins a new campaign.
-func _init(game_data: GameData) -> void:
+## Begins a new campaign, at the usual difficulty unless another is given.
+func _init(game_data: GameData, difficulty: Defs.DifficultyDef = null) -> void:
 	data = game_data
+	mode = difficulty if difficulty != null else data.default_difficulty()
 	gold = data.starting_gold
 	inventory = Inventory.new(data.starting_items)
 	bonds = Bonds.new(data.bond_rules)
@@ -116,12 +122,32 @@ func create_battle() -> Battle:
 	return battle_for(current_mission())
 
 
+## Levels the difficulty adds to the enemies of `mission`. Skirmishes have a
+## difficulty of their own.
+func enemy_level(mission: MissionDef) -> int:
+	return mode.enemy_level if mode != null and mission.id != "" else 0
+
+
+## Whether fallen heroes are lost for good.
+func is_permadeath() -> bool:
+	return mode != null and mode.permadeath
+
+
+func is_ironman() -> bool:
+	return mode != null and mode.ironman
+
+
+## An ironman campaign whose last hero has fallen.
+func is_lost() -> bool:
+	return roster.is_empty()
+
+
 ## A battle on `mission` for copies of the company, as many as it has room for.
 func battle_for(mission: MissionDef) -> Battle:
 	var party: Array[Character] = []
 	for member in roster:
 		party.append(member.clone())
-	var battle := build_battle(data, mission, party, flags())
+	var battle := build_battle(data, mission, party, flags(), enemy_level(mission))
 	battle.inventory = inventory.clone()
 	battle.bonds = bonds.clone()
 	return battle
@@ -129,39 +155,45 @@ func battle_for(mission: MissionDef) -> Battle:
 
 ## Foes are left out when the campaign flags in `set_flags` say they do not come.
 static func build_battle(
-	game_data: GameData, mission: MissionDef, party: Array[Character], set_flags: Dictionary = {}
+	game_data: GameData, mission: MissionDef, party: Array[Character], set_flags: Dictionary = {},
+	levels := 0
 ) -> Battle:
 	var battle := Battle.new(Grid.new(mission.rows, game_data.terrain))
 	battle.mission_id = mission.id
 	battle.objective = mission.objective
 	battle.field.weather = mission.weather
+	battle.commander = mission.commander
 	for i in mini(party.size(), mission.deployment.size()):
 		battle.add_unit(Unit.new(party[i], Unit.Team.PLAYER, mission.deployment[i]))
 	for spawn in mission.enemies:
 		if spawn.appears(set_flags):
-			battle.add_unit(_enemy(spawn))
+			battle.add_unit(_enemy(spawn, levels))
 	for entry in mission.waves:
 		var wave := Battle.Wave.new(entry.turn)
 		for spawn in entry.spawns:
 			if spawn.appears(set_flags):
-				wave.units.append(_enemy(spawn))
+				wave.units.append(_enemy(spawn, levels))
 		if not wave.units.is_empty():
 			battle.waves.append(wave)
 	return battle
 
 
-## Collects the rewards of a won battle. A lost battle changes nothing.
+## Collects the rewards of a won battle. A lost battle changes nothing, unless
+## fallen heroes are lost for good.
 func finish(battle: Battle) -> Report:
 	var report := Report.new()
 	var mission := current_mission()
-	if mission == null or battle.mission_id != mission.id or battle.winner() != Unit.Team.PLAYER:
+	if mission == null or battle.mission_id != mission.id:
+		return report
+	if battle.winner() != Unit.Team.PLAYER:
+		_bury(battle, report)
 		return report
 	_settle(battle, report)
 	report.items = mission.reward_items
 	for item: Defs.ItemDef in mission.reward_items:
 		inventory.add(item, mission.reward_items[item])
-	report.gold = mission.reward_gold
-	gold += mission.reward_gold
+	report.gold = _scaled(mission.reward_gold, mode.gold if mode != null else 100)
+	gold += report.gold
 	for recruit in mission.recruits:
 		var joined: Character = recruit.clone()
 		roster.append(joined)
@@ -178,7 +210,10 @@ func finish(battle: Battle) -> Report:
 func finish_skirmish(battle: Battle, mission: MissionDef) -> Report:
 	var report := Report.new()
 	report.skirmish = true
-	if battle.mission_id != mission.id or battle.winner() != Unit.Team.PLAYER:
+	if battle.mission_id != mission.id:
+		return report
+	if battle.winner() != Unit.Team.PLAYER:
+		_bury(battle, report)
 		return report
 	_settle(battle, report)
 	report.gold = mission.reward_gold
@@ -187,7 +222,7 @@ func finish_skirmish(battle: Battle, mission: MissionDef) -> Report:
 
 
 ## Takes the heroes, stores and bonds of a won battle home. Fallen heroes are
-## carried back and fight again. `battle` holds copies of the first heroes of
+## carried back and fight again, unless the campaign has permadeath. `battle` holds copies of the first heroes of
 ## the roster, in order, so they replace the originals.
 func _settle(battle: Battle, report: Report) -> void:
 	report.victory = true
@@ -196,7 +231,7 @@ func _settle(battle: Battle, report: Report) -> void:
 		if unit.team != Unit.Team.PLAYER:
 			continue
 		if unit.is_alive():
-			unit.gain_experience(VICTORY_EXPERIENCE)
+			unit.gain_experience(_scaled(VICTORY_EXPERIENCE, mode.experience if mode != null else 100))
 		var advance := unit.character.advance_since(roster[deployed].level)
 		if advance != null:
 			report.advances.append(advance)
@@ -206,10 +241,10 @@ func _settle(battle: Battle, report: Report) -> void:
 	report.milestones = battle.bonds.milestones_since(bonds)
 	bonds = battle.bonds.clone()
 	_gather_spoils(battle, report)
+	_bury(battle, report)
 	for member in roster:
 		if member.can_promote():
 			report.promotable.append(member.name)
-
 
 
 ## Every foe that fell leaves the materials its class is known for. Summoned
@@ -303,10 +338,45 @@ func sell(item: Defs.ItemDef) -> bool:
 	return true
 
 
-static func _enemy(spawn: MissionDef.Spawn) -> Unit:
-	var unit := Unit.new(spawn.character.clone(), Unit.Team.ENEMY, spawn.cell)
+static func _enemy(spawn: MissionDef.Spawn, levels := 0) -> Unit:
+	var unit := Unit.new(_stronger(spawn.character, levels), Unit.Team.ENEMY, spawn.cell)
 	unit.behavior = spawn.behavior
 	unit.is_leader = spawn.is_leader
 	for phase in spawn.phases:
-		unit.phases.append(Unit.Phase.new(phase.character.clone(), phase.announcement))
+		unit.phases.append(Unit.Phase.new(_stronger(phase.character, levels), phase.announcement))
 	return unit
+
+
+## A copy of `character` some levels up or down, never below level 1 nor below
+## the level it was promoted at.
+static func _stronger(character: Character, levels: int) -> Character:
+	var copy: Character = character.clone()
+	var floor_level := maxi(copy.promoted_at, 1)
+	copy.level = clampi(copy.level + levels, floor_level, Character.MAX_LEVEL)
+	return copy
+
+
+static func _scaled(amount: int, percent: int) -> int:
+	@warning_ignore("integer_division")
+	return amount * percent / 100
+
+
+## Under permadeath, heroes who fell in `battle` leave the company for good,
+## won or lost. What they carried is brought back to the stores.
+func _bury(battle: Battle, report: Report) -> void:
+	if not is_permadeath() or battle.winner() == Objective.UNDECIDED:
+		return
+	var fallen: Array[Character] = []
+	var deployed := 0
+	for unit in battle.units:
+		if unit.team != Unit.Team.PLAYER:
+			continue
+		if not unit.is_alive():
+			fallen.append(roster[deployed])
+		deployed += 1
+	for member in fallen:
+		roster.erase(member)
+		bonds.forget(member.name)
+		for slot: String in member.equipment:
+			inventory.add(member.equipment[slot])
+		report.fallen.append(member.name)

@@ -99,6 +99,75 @@ class WeatherDef:
 		reader.finish()
 
 
+## How hard a campaign is, chosen when it begins.
+class DifficultyDef:
+	var id: String
+	var name: String
+	var description: String
+	## Added to the level of every enemy.
+	var enemy_level := 0
+	## Mission gold and victory experience, in percent.
+	var gold := 100
+	var experience := 100
+	## Heroes who fall are gone for good.
+	var permadeath := false
+	## Permadeath, and no saving by hand, loading or restarting a battle: the
+	## autosave is the only record of the campaign.
+	var ironman := false
+
+	func _init(difficulty_id: String, reader: Reader) -> void:
+		id = difficulty_id
+		name = reader.text("name")
+		description = reader.text("description")
+		enemy_level = reader.integer("enemy_level", 0)
+		gold = reader.integer("gold", 100)
+		experience = reader.integer("experience", 100)
+		permadeath = reader.boolean("permadeath")
+		ironman = reader.boolean("ironman")
+		if gold < 0 or experience < 0:
+			reader.error("'gold' and 'experience' cannot be negative")
+		if ironman and not permadeath:
+			reader.error("ironman includes permadeath")
+		reader.finish()
+
+
+## The temperament of the enemy's commander, which weighs how its units fight.
+## Percentages scale the AI's usual weights.
+class CommanderDef:
+	var id: String
+	var name: String
+	var description: String
+	## Worth of damage dealt, and of felling a foe.
+	var damage := 100
+	var kills := 100
+	## Worth of hurting foes already wounded, on top of the damage.
+	var wounded := 0
+	## Fear of being hurt where a unit ends its turn, and love of cover.
+	var caution := 100
+	var cover := 100
+	## Units wait until a foe comes within this many cells, or 0 to advance.
+	var holds := 0
+	## Units below this percentage of health fall back unless they can kill.
+	var retreat_below := 0
+
+	func _init(commander_id: String, reader: Reader) -> void:
+		id = commander_id
+		name = reader.text("name")
+		description = reader.text("description")
+		damage = reader.integer("damage", 100)
+		kills = reader.integer("kills", 100)
+		wounded = reader.integer("wounded", 0)
+		caution = reader.integer("caution", 100)
+		cover = reader.integer("cover", 100)
+		holds = reader.integer("holds", 0)
+		retreat_below = reader.integer("retreat_below", 0)
+		for value in [damage, kills, wounded, caution, cover, holds, retreat_below]:
+			if value < 0:
+				reader.error("commander weights cannot be negative")
+				break
+		reader.finish()
+
+
 ## A condition that lasts a number of its bearer's turns.
 class StatusDef:
 	var id: String

@@ -21,8 +21,9 @@ func _init(game_data: GameData, save_directory: String) -> void:
 	saves = SaveGame.new(data, save_directory)
 
 
-func new_campaign() -> void:
-	campaign = Campaign.new(data)
+## Starts a campaign at the difficulty `difficulty_id`, or the usual one.
+func new_campaign(difficulty_id := "") -> void:
+	campaign = Campaign.new(data, data.difficulties.get(difficulty_id))
 	autosave()
 
 
@@ -54,13 +55,25 @@ func finish_mission(battle: Battle) -> Campaign.Report:
 	var report: Campaign.Report
 	if battle.mission_id == "":
 		report = skirmish.finish(battle)
-		if skirmish.company == campaign:
+		if skirmish.company == campaign and campaign.is_lost():
+			saves.erase(SaveGame.AUTOSAVE)
+		elif skirmish.company == campaign:
 			autosave()
 	else:
 		report = campaign.finish(battle)
-		autosave()
+		if campaign.is_lost():
+			# An ironman company that is no more cannot be continued.
+			saves.erase(SaveGame.AUTOSAVE)
+		else:
+			autosave()
 	report.record = battle.record
 	return report
+
+
+## Whether the player may save, load or restart by hand: not in an ironman
+## campaign, where the autosave is the only record.
+func allows_manual_saves() -> bool:
+	return campaign == null or not campaign.is_ironman()
 
 
 ## Failing to autosave must not stop play, so it is only reported. Skirmishes

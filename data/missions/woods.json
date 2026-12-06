@@ -23,6 +23,7 @@
 		{"class": "shaman", "level": 8, "at": [14, 5], "behavior": "guard"}
 	],
 	"weather": "fog",
+	"commander": "aggressive",
 	"objective": {"type": "rout"},
 	"reward": {"gold": 280, "items": {"storm_tome": 1, "steel_sword": 1, "great_potion": 2}}
 }

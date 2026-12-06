@@ -14,6 +14,7 @@ func _ready() -> void:
 	var header := UiKit.row(24)
 	UiKit.add_all(header, [
 		UiKit.heading("The campaign"), UiKit.label("Gold %d" % campaign.gold, UiKit.ACCENT),
+		UiKit.label(campaign.mode.name if campaign.mode != null else "", UiKit.MUTED),
 	])
 	content.add_child(header)
 
@@ -36,12 +37,20 @@ func _ready() -> void:
 		UiKit.button("Base camp", go.bind("camp")),
 		_bonds_button(),
 		UiKit.button("Skirmish", go.bind("skirmish", "campaign")),
-		UiKit.button("Save game", open_save_dialog),
-		UiKit.button("Load game", open_load_dialog),
+		_by_hand(UiKit.button("Save game", open_save_dialog)),
+		_by_hand(UiKit.button("Load game", open_load_dialog)),
 		UiKit.button("Main menu", go.bind("title")),
 	])
 	content.add_child(actions)
 
+
+
+## Disabled in an ironman campaign, where only the autosave counts.
+func _by_hand(button: Button) -> Button:
+	button.disabled = not session.allows_manual_saves()
+	if button.disabled:
+		button.tooltip_text = "Ironman: the autosave is the only save"
+	return button
 
 ## The route, act by act. A choice already made shows the mission taken; one
 ## still to come shows its options.
@@ -112,6 +121,8 @@ func _show_mission(page: VBoxContainer, mission: MissionDef) -> void:
 	])
 	if mission.weather != null:
 		page.add_child(UiKit.paragraph(Describe.weather(mission.weather)))
+	if mission.commander != null:
+		page.add_child(UiKit.paragraph(Describe.commander(mission.commander)))
 	if not mission.waves.is_empty():
 		page.add_child(UiKit.paragraph("Scouts warn that more are on the way.", UiKit.BAD))
 	var reward := "Reward: %d gold" % mission.reward_gold

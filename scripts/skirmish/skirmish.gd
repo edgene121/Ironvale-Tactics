@@ -66,7 +66,7 @@ func _init(
 	_squad_rng.seed = seed_value * SQUAD_STREAM + difficulty_index * DIFFICULTY_STREAM + level()
 	mission = MissionDef.new(
 		"", Reader.new(_describe(), "skirmish %s" % seed_text, errors), data.terrain, data.classes, data.items,
-		data.weather
+		data.weather, data.commanders
 	)
 	for problem in errors:
 		push_error("Skirmish generator: " + problem)
@@ -126,6 +126,10 @@ func _describe() -> Dictionary:
 	var sky := _draw_weather()
 	if sky != SkirmishRules.CLEAR:
 		source["weather"] = sky
+	var temperaments := data.commanders.keys()
+	temperaments.sort()
+	if not temperaments.is_empty():
+		source["commander"] = temperaments[_map_rng.randi_range(0, temperaments.size() - 1)]
 	return source
 
 

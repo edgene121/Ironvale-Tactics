@@ -51,11 +51,13 @@ var recruits: Array[Character] = []
 var sets_flags: Array[String] = []
 ## The weather the battle is fought in, or null for none in particular.
 var weather: Defs.WeatherDef
+## The enemy commander's temperament, or null for an even-handed one.
+var commander: Defs.CommanderDef
 
 
 func _init(
 	mission_id: String, reader: Reader, terrain: Dictionary, classes: Dictionary, items: Dictionary,
-	weather_table: Dictionary = {}
+	weather_table: Dictionary = {}, commander_table: Dictionary = {}
 ) -> void:
 	var errors_before := reader.error_count()
 	id = mission_id
@@ -85,6 +87,7 @@ func _init(
 	sets_flags = reader.strings("sets", [])
 	var sky := reader.choice("weather", weather_table.keys(), "")
 	weather = weather_table.get(sky)
+	commander = commander_table.get(reader.choice("commander", commander_table.keys(), ""))
 	reader.finish()
 	_name_enemies()
 	if reader.error_count() == errors_before:

@@ -22,6 +22,7 @@
 		{"class": "raider", "level": 6, "at": [9, 3]},
 		{"class": "lancer", "level": 6, "at": [9, 7]}
 	],
+	"commander": "opportunist",
 	"objective": {"type": "rout"},
 	"reward": {"gold": 260, "items": {"great_potion": 1}}
 }

@@ -35,6 +35,8 @@ class Wave:
 var grid: Grid
 ## Weather and fire.
 var field: Field
+## The enemy commander's temperament, or null for an even-handed one.
+var commander: Defs.CommanderDef
 var objective := Objective.new()
 ## Empty for battles that do not belong to a mission.
 var mission_id := ""
@@ -520,6 +522,7 @@ func snapshot() -> RefCounted:
 	copy.field.weather = field.weather
 	copy.field.fires = field.fires.duplicate()
 	copy.objective = objective
+	copy.commander = commander
 	copy.mission_id = mission_id
 	copy.inventory = inventory.clone()
 	copy.bonds = bonds.clone()

@@ -121,6 +121,7 @@ static func encode(campaign: Campaign, battle: Battle = null) -> Dictionary:
 			"bonds": _encode_bonds(campaign.bonds),
 			"trained": campaign.trained,
 			"hired": campaign.hired,
+			"mode": campaign.mode.id if campaign.mode != null else "",
 		},
 	}
 	if battle != null:
@@ -311,6 +312,11 @@ static func _encode_unit(unit: Unit, everyone: Array[Unit]) -> Dictionary:
 
 func _decode_campaign(reader: Reader) -> Campaign:
 	var campaign := Campaign.new(data)
+	var mode_id := reader.text("mode", GameData.DEFAULT_DIFFICULTY)
+	if data.difficulties.has(mode_id):
+		campaign.mode = data.difficulties[mode_id]
+	elif not data.difficulties.is_empty() or mode_id not in ["", GameData.DEFAULT_DIFFICULTY]:
+		reader.error("unknown difficulty '%s'" % mode_id)
 	campaign.progress = _bounded(reader, "progress", 0, data.route.steps.size())
 	campaign.taken = _decode_route(reader, campaign.progress)
 	campaign.gold = _bounded(reader, "gold", 0, 1_000_000_000)
@@ -360,7 +366,9 @@ func _decode_battle(reader: Reader, campaign: Campaign) -> Battle:
 	if mission == null or reader.text("mission") != mission.id:
 		reader.error("the battle does not match the campaign's progress")
 		return null
-	var battle := Campaign.build_battle(data, mission, [] as Array[Character], campaign.flags())
+	var battle := Campaign.build_battle(
+		data, mission, [] as Array[Character], campaign.flags(), campaign.enemy_level(mission)
+	)
 	battle.units.clear()
 	battle.turn = _bounded(reader, "turn", 1, 1_000_000)
 	battle.waves.assign(battle.waves.filter(

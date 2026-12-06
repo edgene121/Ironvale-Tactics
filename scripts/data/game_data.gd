@@ -11,8 +11,11 @@ const CampRules := preload("res://scripts/data/camp_rules.gd")
 const SkirmishRules := preload("res://scripts/data/skirmish_rules.gd")
 
 const DIRECTORY := "res://data"
+## The difficulty a campaign has unless another is chosen.
+const DEFAULT_DIFFICULTY := "normal"
 const TABLES: Array[String] = [
-	"terrain", "weather", "statuses", "skills", "items", "classes", "bonds", "skirmish", "camp"
+	"terrain", "weather", "statuses", "skills", "items", "classes", "bonds", "skirmish", "camp",
+	"difficulty", "commanders",
 ]
 
 ## Null when the tables given had none, as in tests that do not need them.
@@ -22,6 +25,9 @@ var camp_rules: CampRules
 var terrain := {}
 ## Weather id -> WeatherDef.
 var weather := {}
+## Difficulty id -> DifficultyDef, and commander id -> CommanderDef.
+var difficulties := {}
+var commanders := {}
 var statuses := {}
 var skills := {}
 var items := {}
@@ -60,6 +66,10 @@ func load_tables(tables: Dictionary) -> bool:
 	_parse(tables, "terrain", terrain, Defs.TerrainDef.new)
 	_link_terrain()
 	_parse(tables, "weather", weather, Defs.WeatherDef.new)
+	_parse(tables, "difficulty", difficulties, Defs.DifficultyDef.new)
+	if not difficulties.is_empty() and not difficulties.has(DEFAULT_DIFFICULTY):
+		errors.append("difficulty: there must be a '%s' difficulty" % DEFAULT_DIFFICULTY)
+	_parse(tables, "commanders", commanders, Defs.CommanderDef.new)
 	_parse(tables, "statuses", statuses, Defs.StatusDef.new)
 	_parse(tables, "skills", skills, Defs.ActionDef.new.bind(statuses))
 	_parse(tables, "items", items, Defs.ItemDef.new.bind(statuses))
@@ -74,11 +84,16 @@ func load_tables(tables: Dictionary) -> bool:
 		)
 	if tables.has("camp"):
 		camp_rules = CampRules.new(Reader.new(tables["camp"], "camp", errors), items, classes)
-	_parse(tables, "missions", missions, MissionDef.new.bind(terrain, classes, items, weather))
+	_parse(tables, "missions", missions, MissionDef.new.bind(terrain, classes, items, weather, commanders))
 	if tables.has("campaign"):
 		_read_campaign(Reader.new(tables["campaign"], "campaign", errors))
 	return errors.is_empty()
 
+
+
+## The usual difficulty, or null when the data has none.
+func default_difficulty() -> Defs.DifficultyDef:
+	return difficulties.get(DEFAULT_DIFFICULTY)
 
 static func read_json(path: String, problems: Array[String]) -> Variant:
 	if not FileAccess.file_exists(path):

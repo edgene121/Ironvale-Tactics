@@ -196,6 +196,10 @@ static func weather(sky: Defs.WeatherDef) -> String:
 	return "Weather: %s. %s" % [sky.name, sky.description]
 
 
+static func commander(mood: Defs.CommanderDef) -> String:
+	return "Enemy commander: %s. %s" % [mood.name, mood.description]
+
+
 ## "Palisade: 9 damage, breaks!" for an attack on an empty structure.
 static func structure_hit(grid: Grid, cell: Vector2i, damage: int) -> String:
 	var left := grid.structure_left(cell)

@@ -38,6 +38,7 @@
 		]},
 		{"turn": 6, "enemies": [{"class": "cultist", "level": 8, "at": [15, 6]}]}
 	],
+	"commander": "defensive",
 	"objective": {"type": "defeat_leader"},
 	"reward": {"gold": 500}
 }

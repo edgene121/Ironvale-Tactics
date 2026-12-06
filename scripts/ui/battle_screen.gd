@@ -273,12 +273,15 @@ func _ready_heroes() -> Array[Unit]:
 func open_menu() -> void:
 	var dialog := Modal.new("Paused")
 	var save := UiKit.button("Save game", open_save_dialog.bind(battle))
-	save.disabled = not session.saves.can_save(battle)
+	var by_hand := session.allows_manual_saves()
+	save.disabled = not session.saves.can_save(battle) or not by_hand
 	var restart := UiKit.button("Restart mission", ask_restart)
-	restart.disabled = phase == Phase.DONE
+	restart.disabled = phase == Phase.DONE or not by_hand
+	var load := UiKit.button("Load game", open_load_dialog)
+	load.disabled = not session.allows_manual_saves()
 	UiKit.add_all(dialog.body, [
 		save,
-		UiKit.button("Load game", open_load_dialog),
+		load,
 		UiKit.button("Turn log", func() -> void: open(TurnLogDialog.new(battle.record))),
 		UiKit.button("How to play", func() -> void: open(HelpDialog.new())),
 		restart,
@@ -289,7 +292,7 @@ func open_menu() -> void:
 
 
 func ask_restart() -> void:
-	if phase == Phase.DONE:
+	if phase == Phase.DONE or not session.allows_manual_saves():
 		return
 	confirm(
 		"Restart mission", "The battle starts over with the company as it entered.", "Restart",

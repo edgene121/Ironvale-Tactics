@@ -32,12 +32,24 @@ func _ready() -> void:
 	else:
 		UiKit.add_all(summary, [
 			UiKit.label("Defeat", UiKit.BAD, UiKit.TITLE_SIZE),
-			UiKit.paragraph("The company withdraws to fight another day. Nothing from this battle is kept."),
+			UiKit.paragraph(
+				"The company withdraws to fight another day. Nothing from this battle is kept"
+				+ (" but its losses." if not report.fallen.is_empty() else ".")
+			),
 		])
 		UiKit.add_all(actions, [
 			UiKit.button("Try again", func() -> void: go("battle", session.campaign.create_battle())),
 			UiKit.button("Back to camp", go.bind("campaign")),
 		])
+	for hero_name in report.fallen:
+		summary.add_child(UiKit.paragraph("%s has fallen and will not return." % hero_name, UiKit.BAD))
+	if session.campaign != null and session.campaign.is_lost():
+		summary.add_child(UiKit.paragraph("The company is no more. The campaign is over.", UiKit.BAD))
+		UiKit.clear(actions)
+		actions.add_child(UiKit.button("Main menu", func() -> void:
+			session.campaign = null
+			go("title")
+		))
 	if report.record != null:
 		_describe_battle(summary)
 		if report.record.start != null:

@@ -5,6 +5,7 @@ const HelpDialog := preload("res://scripts/ui/help_dialog.gd")
 const SaveGame := preload("res://scripts/campaign/save_game.gd")
 
 const BUTTON_WIDTH := 280
+const DIFFICULTY_BUTTON_WIDTH := 110
 
 
 func _ready() -> void:
@@ -37,14 +38,36 @@ func _ready() -> void:
 
 func _ask_new_campaign() -> void:
 	if not session.saves.exists(SaveGame.AUTOSAVE):
-		_start_new_campaign()
+		_choose_difficulty()
 		return
 	confirm(
 		"New campaign", "Starting over replaces the autosave. Numbered save slots are kept.",
-		"Start over", _start_new_campaign
+		"Start over", _choose_difficulty
 	)
 
 
-func _start_new_campaign() -> void:
-	session.new_campaign()
+## One button per difficulty, each with what it means.
+func _choose_difficulty() -> void:
+	var modes := session.data.difficulties
+	if modes.is_empty():
+		_start_new_campaign()
+		return
+	var dialog := Modal.new("Choose a difficulty")
+	for mode: Variant in modes.values():
+		var entry := UiKit.row()
+		var pick := UiKit.button(mode.name, func() -> void:
+			close_dialog()
+			_start_new_campaign(mode.id)
+		)
+		pick.custom_minimum_size.x = DIFFICULTY_BUTTON_WIDTH
+		var text := UiKit.paragraph(mode.description, UiKit.MUTED, UiKit.SMALL_SIZE)
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiKit.add_all(entry, [pick, text])
+		dialog.body.add_child(entry)
+	dialog.add_button("Cancel", dialog.close)
+	open(dialog)
+
+
+func _start_new_campaign(difficulty_id := "") -> void:
+	session.new_campaign(difficulty_id)
 	go("campaign")

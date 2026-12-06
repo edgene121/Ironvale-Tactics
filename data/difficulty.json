@@ -1,0 +1,17 @@
+{
+	"story": {
+		"name": "Story", "description": "Foes a level weaker, more gold and experience. Fallen heroes return after a victory.",
+		"enemy_level": -1, "gold": 125, "experience": 125
+	},
+	"normal": {
+		"name": "Normal", "description": "The campaign as designed. Fallen heroes return after a victory."
+	},
+	"hard": {
+		"name": "Hard", "description": "Foes a level stronger and less gold. Fallen heroes return after a victory.",
+		"enemy_level": 1, "gold": 80
+	},
+	"ironman": {
+		"name": "Ironman", "description": "Normal foes, but a hero who falls is gone for good, won or lost. Only the autosave is kept: no saving by hand, no loading and no restarting a battle.",
+		"permadeath": true, "ironman": true
+	}
+}

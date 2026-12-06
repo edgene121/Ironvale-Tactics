@@ -1,0 +1,14 @@
+{
+	"aggressive": {
+		"name": "Aggressive", "description": "Pushes forward and trades blows freely, with little thought for cover.",
+		"damage": 125, "caution": 50, "cover": 50
+	},
+	"defensive": {
+		"name": "Defensive", "description": "Holds its ground behind cover until you come within four cells.",
+		"caution": 150, "cover": 200, "holds": 4
+	},
+	"opportunist": {
+		"name": "Opportunist", "description": "Goes for the wounded and the kill, and pulls badly hurt units back.",
+		"damage": 80, "kills": 200, "wounded": 150, "caution": 120, "retreat_below": 35
+	}
+}

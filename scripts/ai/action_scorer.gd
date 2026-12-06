@@ -39,7 +39,7 @@ static func score(
 		total += _fire_value(battle, actor, action, origin, target)
 	for outcome in Actions.forecast(battle, actor, action, origin, target):
 		var friendly := outcome.unit.team == actor.team
-		var effect := _harm(outcome) * (-FRIENDLY_FIRE_WEIGHT if friendly else 1.0)
+		var effect := _harm(outcome, commander_of(battle, actor)) * (-FRIENDLY_FIRE_WEIGHT if friendly else 1.0)
 		var help := _help(outcome)
 		if not outcome.kills:
 			effect += _status_swing(battle, outcome, friendly, threat)
@@ -50,13 +50,25 @@ static func score(
 	return total
 
 
-## Damage dealt, scaled by how much the opposing side relies on the victim.
-static func _harm(outcome: Actions.Outcome) -> float:
+## The temperament `unit` fights with: its side's commander for the enemy,
+## none for heroes under the computer's control.
+static func commander_of(battle: Battle, unit: Unit) -> Defs.CommanderDef:
+	return battle.commander if unit.team == Unit.Team.ENEMY else null
+
+
+## Damage dealt, scaled by how much the opposing side relies on the victim and
+## by what the commander cares about.
+static func _harm(outcome: Actions.Outcome, mood: Defs.CommanderDef = null) -> float:
 	if outcome.damage <= 0:
 		return 0.0
-	var amount := float(mini(outcome.damage, outcome.unit.hp))
+	var unit := outcome.unit
+	var dealt := float(mini(outcome.damage, unit.hp))
+	var amount := dealt * (mood.damage / 100.0 if mood != null else 1.0)
+	if mood != null and mood.wounded > 0:
+		amount += dealt * (1.0 - float(unit.hp) / unit.max_hp) * mood.wounded / 100.0
 	if outcome.kills:
-		amount += KILL_VALUE * (PHASE_DISCOUNT if not outcome.unit.phases.is_empty() else 1.0)
+		var finish := KILL_VALUE * (PHASE_DISCOUNT if not unit.phases.is_empty() else 1.0)
+		amount += finish * (mood.kills / 100.0 if mood != null else 1.0)
 	return amount * outcome.unit.character.class_def.priority / 100.0
 
 

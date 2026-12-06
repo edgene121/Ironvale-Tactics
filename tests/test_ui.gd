@@ -92,9 +92,15 @@ func play_enemy_turn() -> void:
 		steps += 1
 
 
+## Starts a campaign from the title at the difficulty whose button is `mode`.
+func new_campaign(mode := "Normal") -> void:
+	await press("New campaign")
+	await press(mode)
+
+
 func start_battle() -> BattleScreen:
 	await launch()
-	await press("New campaign")
+	await new_campaign()
 	await press("Begin mission")
 	return main.screen
 
@@ -106,7 +112,7 @@ func test_menus_lead_through_the_camp() -> void:
 	check(main.screen.modal != null, "help is shown")
 	await key(KEY_ESCAPE)
 	check(main.screen.modal == null, "escape closes it")
-	await press("New campaign")
+	await new_campaign()
 	check(main.screen is CampaignScreen, "camp")
 	await press("Company and equipment")
 	check(main.screen is CompanyScreen, "company")
@@ -206,7 +212,7 @@ func test_saving_and_loading_from_the_pause_menu() -> void:
 
 func test_overwriting_and_deleting_saves_ask_twice() -> void:
 	await launch()
-	await press("New campaign")
+	await new_campaign()
 	await press("Save game")
 	await press("Save")
 	main.session.campaign.gold = 999
@@ -289,7 +295,7 @@ func test_defeat_offers_another_try() -> void:
 
 func test_every_mission_can_be_shown_and_inspected() -> void:
 	await launch()
-	await press("New campaign")
+	await new_campaign()
 	var campaign: Variant = main.session.campaign
 	var steps: Array = main.session.data.route.steps
 	var path: Array[String] = []
@@ -353,7 +359,7 @@ func test_a_skirmish_from_the_title_uses_a_stand_in_company() -> void:
 
 func test_a_skirmish_from_camp_rewards_the_company() -> void:
 	await launch()
-	await press("New campaign")
+	await new_campaign()
 	await press("Skirmish")
 	var setup: SkirmishScreen = main.screen
 	check(not setup.plan.practice, "the company fights")
@@ -380,7 +386,7 @@ func test_a_skirmish_from_camp_rewards_the_company() -> void:
 
 func test_promotion_through_the_company_screen() -> void:
 	await launch()
-	await press("New campaign")
+	await new_campaign()
 	var campaign: Variant = main.session.campaign
 	campaign.roster[0].level = 6
 	await press("Company and equipment")
@@ -396,7 +402,7 @@ func test_promotion_through_the_company_screen() -> void:
 
 func test_bond_talks_are_heard_in_camp() -> void:
 	await launch()
-	await press("New campaign")
+	await new_campaign()
 	var campaign: Variant = main.session.campaign
 	campaign.bonds.add("Aldric", "Brenna", 25)
 	main.show_screen("campaign")
@@ -415,7 +421,7 @@ func test_bond_talks_are_heard_in_camp() -> void:
 
 func test_the_base_camp_forges_trains_and_hires() -> void:
 	await launch()
-	await press("New campaign")
+	await new_campaign()
 	var campaign: Variant = main.session.campaign
 	var items: Dictionary = main.session.data.items
 	campaign.progress = 1
@@ -451,3 +457,27 @@ func labels(node: Node) -> String:
 	for child in node.get_children():
 		found.append(labels(child))
 	return "\n".join(found)
+
+
+func test_an_ironman_campaign_cannot_be_saved_or_retried() -> void:
+	await launch()
+	await new_campaign("Ironman")
+	check(main.session.campaign.is_ironman(), "ironman chosen from the title")
+	await press("Begin mission")
+	var screen: BattleScreen = main.screen
+	await press("Menu")
+	for text in ["Save game", "Load game", "Restart mission"]:
+		var found := buttons(screen.modal).filter(func(button: Button) -> bool: return button.text == text)
+		check(found.size() == 1 and found[0].disabled, "%s is shut" % text)
+	await press("Resume")
+	for hero in screen.battle.living(Unit.Team.PLAYER):
+		hero.hp = 0
+	screen.end_turn()
+	await settle()
+	await press("Continue")
+	var text := labels(main.screen)
+	check(text.contains("The campaign is over."), "the company is gone")
+	check(buttons(main.screen).all(func(button: Button) -> bool: return button.text != "Try again"), "no second try")
+	check(not main.session.saves.exists("auto"), "nothing to continue")
+	await press("Main menu")
+	check(main.screen is TitleScreen and main.session.campaign == null, "back to the title")
