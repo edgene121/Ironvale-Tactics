@@ -3,6 +3,7 @@ extends "res://tests/case.gd"
 const Campaign := preload("res://scripts/campaign/campaign.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
 const SaveGame := preload("res://scripts/campaign/save_game.gd")
+const Unit := preload("res://scripts/unit.gd")
 
 const Bonds := preload("res://tests/test_bonds.gd")
 const Items := preload("res://tests/test_items.gd")
@@ -114,9 +115,32 @@ func test_saving_between_battles() -> void:
 	check(loaded.errors.is_empty() and loaded.battle == null, "no battle")
 
 
-func test_cannot_save_during_the_enemy_turn() -> void:
+func test_a_battle_saved_in_the_enemy_turn_resumes_there() -> void:
 	var state := mid_battle()
 	state[1].end_turn()
+	var foe: Unit = state[1].units[2]
+	foe.has_acted = true
+	equal(store.write("1", state[0], state[1]), OK, "written")
+	var loaded := store.read("1")
+	equal(loaded.errors, [] as Array[String], "reads back cleanly")
+	equal(loaded.battle.active_team, Unit.Team.ENEMY, "still the enemy's turn")
+	check(loaded.battle.units[2].has_acted, "who has acted is kept")
+
+
+func test_saves_without_a_turn_side_resume_on_the_player_turn() -> void:
+	var state := mid_battle()
+	var encoded: Variant = JSON.parse_string(JSON.stringify(SaveGame.encode(state[0], state[1])))
+	encoded["version"] = 2
+	encoded["battle"].erase("active")
+	var loaded := store.decode(encoded)
+	equal(loaded.errors, [] as Array[String], "a version 2 save loads")
+	equal(loaded.battle.active_team, Unit.Team.PLAYER, "on the player's turn")
+
+
+func test_a_decided_battle_is_not_saved() -> void:
+	var state := mid_battle()
+	for unit: Unit in state[1].living(Unit.Team.ENEMY):
+		unit.hp = 0
 	equal(store.write("1", state[0], state[1]), ERR_UNAVAILABLE, "refused")
 	check(not store.exists("1"), "nothing written")
 

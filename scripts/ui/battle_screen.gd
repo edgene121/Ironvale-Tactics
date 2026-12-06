@@ -175,6 +175,7 @@ func end_turn() -> void:
 		_conclude()
 		return
 	phase = Phase.ENEMY
+	session.keep_battle(battle)
 	enemy_timer.start()
 	refresh()
 
@@ -211,6 +212,7 @@ func advance_enemy() -> void:
 		battle.end_turn()
 		_resume_battle()
 	else:
+		session.keep_battle(battle)
 		refresh()
 
 
@@ -240,7 +242,9 @@ func _after_action() -> void:
 		selected = null
 	if battle.is_over():
 		_conclude()
-	elif _ready_heroes().is_empty():
+		return
+	session.keep_battle(battle)
+	if _ready_heroes().is_empty():
 		end_turn()
 	else:
 		refresh()
@@ -304,10 +308,11 @@ func _ask_quit() -> void:
 	if phase == Phase.DONE:
 		go("title")
 		return
-	confirm(
-		"Main menu", "Continue resumes from the start of your latest turn. Save first to keep this moment.",
-		"Leave", func() -> void: go("title")
-	)
+	var text := "Continue resumes from the start of your latest turn. Save first to keep this moment."
+	if not session.allows_manual_saves():
+		text = "Ironman: the battle is kept exactly as it stands, and Continue picks it up from here."
+		session.keep_battle(battle)
+	confirm("Main menu", text, "Leave", func() -> void: go("title"))
 
 
 func _unhandled_key_input(event: InputEvent) -> void:

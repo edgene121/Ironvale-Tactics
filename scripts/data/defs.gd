@@ -414,8 +414,18 @@ class ClassDef:
 	var base_class: ClassDef
 	## Stats gained at once on promotion.
 	var bonus := {}
-	## Advanced classes a character of this class may become.
-	var promotions: Array[ClassDef] = []
+	## Advanced classes a character of this class may become. Held weakly, as
+	## each of them holds this class as its `base_class`; the class table keeps
+	## them alive.
+	var promotions: Array[ClassDef]:
+		get:
+			var result: Array[ClassDef] = []
+			for link in _promotions:
+				var option: ClassDef = link.get_ref()
+				if option != null:
+					result.append(option)
+			return result
+	var _promotions: Array[WeakRef] = []
 	## The animal a unit of this class rides into battle, or null.
 	var mount: MountDef
 
@@ -471,6 +481,10 @@ class ClassDef:
 			result[slot] = item
 		reader.finish()
 		return result
+
+	## Records `option` as one of the classes this one is promoted into.
+	func add_promotion(option: ClassDef) -> void:
+		_promotions.append(weakref(option))
 
 	## How a unit of this class moves when it takes the field.
 	func starting_move_type() -> String:

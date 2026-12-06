@@ -481,3 +481,26 @@ func test_an_ironman_campaign_cannot_be_saved_or_retried() -> void:
 	check(not main.session.saves.exists("auto"), "nothing to continue")
 	await press("Main menu")
 	check(main.screen is TitleScreen and main.session.campaign == null, "back to the title")
+
+
+## Leaving an ironman battle and continuing keeps what happened, losses included.
+func test_leaving_an_ironman_battle_keeps_its_losses() -> void:
+	await launch()
+	await new_campaign("Ironman")
+	await press("Begin mission")
+	var screen: BattleScreen = main.screen
+	var heroes := screen.battle.living(Unit.Team.PLAYER)
+	var fallen := screen.battle.units.find(heroes[1])
+	var waited := screen.battle.units.find(heroes[0])
+	heroes[1].hp = 0
+	screen.select(heroes[0])
+	await key(KEY_W)
+	await press("Menu")
+	await press("Main menu")
+	check(labels(main.screen.modal).contains("kept exactly as it stands"), "the warning says so")
+	await press("Leave")
+	await press("Continue")
+	check(main.screen is BattleScreen, "back in the battle")
+	var resumed: BattleScreen = main.screen
+	check(not resumed.battle.units[fallen].is_alive(), "the fallen hero stays fallen")
+	check(resumed.battle.units[waited].has_acted, "the order stands")

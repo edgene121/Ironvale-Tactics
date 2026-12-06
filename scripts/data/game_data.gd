@@ -192,7 +192,7 @@ func _link_promotions() -> void:
 			errors.append("%s: '%s' is itself an advanced class" % [where, origin.id])
 			continue
 		definition.base_class = origin
-		origin.promotions.append(definition)
+		origin.add_promotion(definition)
 		for family in origin.weapons:
 			if not definition.weapons.has(family):
 				errors.append("%s: must keep the %s's '%s' weapons" % [where, origin.name, family])

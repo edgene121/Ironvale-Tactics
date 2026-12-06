@@ -239,3 +239,20 @@ func test_skirmishes_draw_a_commander_from_the_seed() -> void:
 	var level: int = plan.mission.enemies[0].character.level
 	equal(plan.create_battle().units[-1].character.level, plan.mission.enemies[-1].character.level, "skirmishes ignore the campaign difficulty")
 	check(level > 0, "a real level")
+
+
+func test_only_ironman_battles_are_kept_order_by_order() -> void:
+	var session := Session.new(data, DIRECTORY)
+	session.new_campaign("normal")
+	var battle := session.campaign.create_battle()
+	battle.units[1].hp = 0
+	session.keep_battle(battle)
+	check(session.saves.read(SaveGame.AUTOSAVE).battle == null, "a normal campaign keeps its turn-start save")
+	session.new_campaign("ironman")
+	battle = session.campaign.create_battle()
+	battle.units[1].hp = 0
+	battle.end_turn()
+	session.keep_battle(battle)
+	var kept := session.saves.read(SaveGame.AUTOSAVE)
+	check(kept.battle != null and not kept.battle.units[1].is_alive(), "the fall is kept")
+	equal(kept.battle.active_team, ENEMY, "even in the enemy's turn")

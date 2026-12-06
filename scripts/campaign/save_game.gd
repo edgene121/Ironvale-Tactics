@@ -15,7 +15,8 @@ const Reader := preload("res://scripts/data/data_reader.gd")
 const Unit := preload("res://scripts/unit.gd")
 
 ## Saves from version 1 onward load; fields added since then are optional.
-const VERSION := 2
+## Version 3 records whose turn a saved battle stopped in.
+const VERSION := 3
 const AUTOSAVE := "auto"
 const MANUAL_SLOTS: Array[String] = ["1", "2", "3"]
 const DEFAULT_DIRECTORY := "user://saves"
@@ -48,12 +49,10 @@ func exists(slot: String) -> bool:
 	return FileAccess.file_exists(path_for(slot))
 
 
-## Mission battles can only be saved while the player is in command of an
-## undecided one. Skirmishes are never saved.
+## Mission battles can be saved while undecided, on either side's turn.
+## Skirmishes are never saved.
 static func can_save(battle: Battle) -> bool:
-	return battle == null or (
-		battle.mission_id != "" and battle.active_team == Unit.Team.PLAYER and not battle.is_over()
-	)
+	return battle == null or (battle.mission_id != "" and not battle.is_over())
 
 
 func write(slot: String, campaign: Campaign, battle: Battle = null) -> Error:
@@ -131,6 +130,7 @@ static func encode(campaign: Campaign, battle: Battle = null) -> Dictionary:
 		result["battle"] = {
 			"mission": battle.mission_id,
 			"turn": battle.turn,
+			"active": TEAMS[battle.active_team],
 			"inventory": _encode_inventory(battle.inventory),
 			"units": units,
 			"bonds": _encode_bonds(battle.bonds),
@@ -371,6 +371,8 @@ func _decode_battle(reader: Reader, campaign: Campaign) -> Battle:
 	)
 	battle.units.clear()
 	battle.turn = _bounded(reader, "turn", 1, 1_000_000)
+	# Older saves were only made on the player's turn.
+	battle.active_team = maxi(TEAMS.find(reader.choice("active", TEAMS, "player")), 0) as Unit.Team
 	battle.waves.assign(battle.waves.filter(
 		func(wave: Battle.Wave) -> bool: return wave.turn > battle.turn
 	))

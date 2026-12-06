@@ -76,6 +76,13 @@ func allows_manual_saves() -> bool:
 	return campaign == null or not campaign.is_ironman()
 
 
+## In an ironman campaign the autosave follows a battle order by order, on
+## either side's turn, so leaving and continuing takes nothing back.
+func keep_battle(battle: Battle) -> void:
+	if campaign != null and campaign.is_ironman() and not battle.is_over():
+		autosave(battle)
+
+
 ## Failing to autosave must not stop play, so it is only reported. Skirmishes
 ## are not saved; the company is, once one is won.
 func autosave(battle: Battle = null) -> void:

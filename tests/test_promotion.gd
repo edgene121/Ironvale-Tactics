@@ -42,6 +42,18 @@ func test_classes_know_their_promotions() -> void:
 	check(fighter.root() == fighter, "a starting class is its own root")
 
 
+## A starting class and its promotions point at each other; the link down is
+## weak, so the classes are freed with their table instead of leaking.
+func test_class_links_do_not_keep_each_other_alive() -> void:
+	var tables := promotion_data()
+	var fighter: WeakRef = weakref(tables.classes["fighter"])
+	var champion: WeakRef = weakref(tables.classes["champion"])
+	check(fighter.get_ref() != null and champion.get_ref() != null, "alive while the table is")
+	tables = null
+	check(fighter.get_ref() == null, "the starting class is freed")
+	check(champion.get_ref() == null, "the advanced class is freed")
+
+
 func test_promotion_needs_the_level() -> void:
 	var hero := Character.new("Ann", data.classes["fighter"], Character.PROMOTION_LEVEL - 1)
 	check(not hero.can_promote(), "too young")
