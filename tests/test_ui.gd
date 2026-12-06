@@ -3,6 +3,7 @@ extends "res://tests/case.gd"
 ## key events are pushed through the viewport.
 
 const BattleScreen := preload("res://scripts/ui/battle_screen.gd")
+const CampScreen := preload("res://scripts/ui/camp_screen.gd")
 const CampaignScreen := preload("res://scripts/ui/campaign_screen.gd")
 const CompanyScreen := preload("res://scripts/ui/company_screen.gd")
 const ResultScreen := preload("res://scripts/ui/result_screen.gd")
@@ -378,6 +379,37 @@ func test_bond_talks_are_heard_in_camp() -> void:
 	await settle()
 	check(buttons(main.screen).any(func(button: Button) -> bool: return button.text == "Bonds"), "nothing new")
 
+
+
+func test_the_base_camp_forges_trains_and_hires() -> void:
+	await launch()
+	await press("New campaign")
+	var campaign: Variant = main.session.campaign
+	var items: Dictionary = main.session.data.items
+	campaign.progress = 1
+	campaign.taken.append("ford")
+	campaign.gold = 1000
+	campaign.inventory.add(items["iron_ore"], 2)
+	campaign.roster[0].level = 4
+	main.show_screen("campaign")
+	await settle()
+	await press("Base camp")
+	check(main.screen is CampScreen, "camp")
+	await press("Aldric's")
+	equal(campaign.roster[0].weapon().id, "steel_sword", "the knight's sword reworked")
+	await press("Close")
+	await press("Train")
+	check(not campaign.trained.is_empty(), "somebody trained")
+	await press("Hire")
+	equal(campaign.roster[-1].name, "Hask", "the sellsword joins")
+	await press("Close")
+	await press("Back")
+	await press("Company and equipment")
+	main.screen.select(campaign.roster.size() - 1)
+	await settle()
+	await press("Up")
+	equal(campaign.roster[-2].name, "Hask", "moved up the line")
+	equal(main.session.saves.read("auto").campaign.hired, ["Hask"] as Array[String], "autosaved")
 
 ## Every label's text under `node`, one per line.
 func labels(node: Node) -> String:

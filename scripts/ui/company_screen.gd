@@ -52,15 +52,40 @@ func unequip(slot: String) -> void:
 func refresh() -> void:
 	UiKit.clear(_members)
 	var roster := session.campaign.roster
+	var fielded := _fielded()
 	for i in roster.size():
+		if i == fielded:
+			_members.add_child(UiKit.label("In reserve", UiKit.MUTED, UiKit.SMALL_SIZE))
 		var entry := UiKit.button("%s  (Lv %d)" % [roster[i].name, roster[i].level], select.bind(i))
 		entry.disabled = i == selected
-		_members.add_child(entry)
+		entry.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var line := UiKit.row(4)
+		line.add_child(entry)
+		if i == selected and roster.size() > 1:
+			var up := UiKit.button("Up", move.bind(-1), "Earlier in the line: the first heroes take the field")
+			up.disabled = i == 0
+			var down := UiKit.button("Down", move.bind(1))
+			down.disabled = i == roster.size() - 1
+			UiKit.add_all(line, [up, down])
+		_members.add_child(line)
 	_show_details(_hero())
 	_show_stores(_hero())
 	if _hero().can_promote():
 		_show_promotions(_hero())
 
+
+
+## Moves the selected hero up or down the line, keeping it selected.
+func move(offset: int) -> void:
+	if session.campaign.reorder(_hero(), offset):
+		selected += offset
+		_changed()
+
+
+## How many heroes at the front of the line the next mission takes.
+func _fielded() -> int:
+	var mission := session.campaign.current_mission()
+	return mission.deployment.size() if mission != null else session.campaign.roster.size()
 
 ## Turns the selected hero into `into`, once the player has confirmed.
 func promote(into: Defs.ClassDef) -> void:

@@ -65,6 +65,42 @@
 				"Don't make a theory of it. Just keep fighting beside me.",
 				"Took you long enough. The rest of us knew from the start."
 			]
+		},
+		"cavalier": {
+			"open": [
+				"My horse likes you, {name}. He doesn't like anyone.",
+				"I was paid to ride with this company. I find I'd ride with you for nothing.",
+				"When the contract ends, I'm not taking another. Not if you're still on the road."
+			],
+			"reply": [
+				"Then keep him off my feet.",
+				"Don't tell the quartermaster that.",
+				"Then we'd better make sure there's a road left to be on."
+			]
+		},
+		"skyrider": {
+			"open": [
+				"From up there you all look like ants, {name}. You look like a brave ant.",
+				"I saw you hold that line from the air. I dived because I knew you would.",
+				"Come up with me one day, when nobody is shooting at us. The world is quieter from above."
+			],
+			"reply": [
+				"I'll take that as a compliment.",
+				"And I held it because I knew you'd come down.",
+				"If your griffin will carry two, I'll come."
+			]
+		},
+		"sellsword": {
+			"open": [
+				"You fight like someone who's never been paid for it, {name}.",
+				"I counted my wages last night and thought about you. Odd, that.",
+				"Keep the coin. I'm staying because of you lot."
+			],
+			"reply": [
+				"And you fight like someone who always has.",
+				"Not odd. You've found something worth more.",
+				"We'll still pay you. We're not thieves."
+			]
 		}
 	}
 }

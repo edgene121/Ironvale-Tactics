@@ -44,6 +44,7 @@ func _describe_victory(summary: VBoxContainer) -> void:
 	summary.add_child(UiKit.paragraph("%d gold earned" % report.gold, UiKit.GOOD))
 	if not report.items.is_empty():
 		summary.add_child(UiKit.paragraph("Found: " + Describe.stock(report.items), UiKit.GOOD))
+	_describe_spoils(summary)
 	for recruit in report.recruits:
 		summary.add_child(UiKit.paragraph(Describe.character_title(recruit) + " joins the company."))
 	for advance in report.advances:
@@ -54,6 +55,11 @@ func _describe_victory(summary: VBoxContainer) -> void:
 		summary.add_child(UiKit.paragraph(text + "."))
 	_describe_growth(summary)
 
+
+
+func _describe_spoils(summary: VBoxContainer) -> void:
+	if not report.materials.is_empty():
+		summary.add_child(UiKit.paragraph("Spoils for the forge: " + Describe.stock(report.materials), UiKit.GOOD))
 
 ## Bonds that deepened and heroes who can now be promoted.
 func _describe_growth(summary: VBoxContainer) -> void:
@@ -75,6 +81,7 @@ func _describe_skirmish(summary: VBoxContainer, actions: HBoxContainer) -> void:
 			summary.add_child(UiKit.paragraph("A practice fight: nothing is kept.", UiKit.MUTED))
 		else:
 			summary.add_child(UiKit.paragraph("%d gold earned" % report.gold, UiKit.GOOD))
+			_describe_spoils(summary)
 			for advance in report.advances:
 				summary.add_child(UiKit.paragraph(
 					"%s rose from level %d to %d." % [advance.name, advance.from_level, advance.to_level]

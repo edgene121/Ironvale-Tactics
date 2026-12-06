@@ -29,6 +29,8 @@ class Report:
 	var milestones: Array[Bonds.Milestone] = []
 	## Names of heroes now able to choose a promotion.
 	var promotable: Array[String] = []
+	## Material -> number taken from the fallen.
+	var materials := {}
 	## Set for a skirmish, which does not advance the campaign.
 	var skirmish := false
 
@@ -43,6 +45,10 @@ var taken: Array[String] = []
 var gold := 0
 var inventory: Inventory
 var bonds: Bonds
+## Names of heroes who have trained since the last mission.
+var trained: Array[String] = []
+## Names of mercenaries hired so far.
+var hired: Array[String] = []
 
 
 ## Begins a new campaign.
@@ -160,6 +166,7 @@ func finish(battle: Battle) -> Report:
 	if taken.size() == progress:
 		taken.append(mission.id)
 	progress += 1
+	trained.clear()
 	return report
 
 
@@ -195,10 +202,38 @@ func _settle(battle: Battle, report: Report) -> void:
 	inventory = battle.inventory.clone()
 	report.milestones = battle.bonds.milestones_since(bonds)
 	bonds = battle.bonds.clone()
+	_gather_spoils(battle, report)
 	for member in roster:
 		if member.can_promote():
 			report.promotable.append(member.name)
 
+
+
+## Every foe that fell leaves the materials its class is known for. Summoned
+## things leave nothing.
+func _gather_spoils(battle: Battle, report: Report) -> void:
+	if data.camp_rules == null:
+		return
+	for unit in battle.units:
+		if unit.team == Unit.Team.PLAYER or unit.is_alive() or unit.summoner != null:
+			continue
+		var left: Dictionary = data.camp_rules.spoils.get(unit.character.class_def.id, {})
+		for material: Defs.ItemDef in left:
+			report.materials[material] = report.materials.get(material, 0) + left[material]
+	for material: Defs.ItemDef in report.materials:
+		inventory.add(material, report.materials[material])
+
+
+## Moves `member` up (negative) or down the roster. Only the first heroes, as
+## many as a mission has room for, take the field.
+func reorder(member: Character, offset: int) -> bool:
+	var from := roster.find(member)
+	var to := from + offset
+	if from < 0 or to < 0 or to >= roster.size():
+		return false
+	roster.remove_at(from)
+	roster.insert(to, member)
+	return true
 
 ## Turns `member` into the advanced class `into`. Equipment that comes with the
 ## new class is put on; whatever it replaces, or the class cannot use, goes to

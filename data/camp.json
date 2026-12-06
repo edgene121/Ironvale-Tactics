@@ -1,0 +1,41 @@
+{
+	"roster_limit": 10,
+	"training": {"cost": 80, "experience": 60, "gap": 1},
+	"recipes": {
+		"steel_sword": {"makes": "steel_sword", "from": "iron_sword", "materials": {"iron_ore": 2}, "gold": 60},
+		"long_bow": {"makes": "long_bow", "from": "short_bow", "materials": {"hardwood": 2}, "gold": 60},
+		"venom_dirk": {"makes": "venom_dirk", "from": "knife", "materials": {"grave_dust": 1, "iron_ore": 1}, "gold": 60},
+		"sun_staff": {"makes": "sun_staff", "from": "oak_staff", "materials": {"hardwood": 1, "cult_silver": 1}, "gold": 80},
+		"storm_tome": {"makes": "storm_tome", "from": "ember_tome", "materials": {"cult_silver": 2}, "gold": 80, "unlocks_at": 2},
+		"brigandine": {"makes": "brigandine", "from": "leather_vest", "materials": {"beast_hide": 2, "iron_ore": 1}, "gold": 60},
+		"plate_armour": {"makes": "plate_armour", "from": "chain_mail", "materials": {"iron_ore": 3}, "gold": 120, "unlocks_at": 3},
+		"warded_robe": {"makes": "warded_robe", "from": "linen_robe", "materials": {"cult_silver": 1, "beast_hide": 1}, "gold": 60},
+		"wardens_blade": {"makes": "wardens_blade", "from": "steel_sword", "materials": {"iron_ore": 2, "cult_silver": 1}, "gold": 100, "unlocks_at": 4},
+		"lance": {"makes": "lance", "materials": {"iron_ore": 2, "hardwood": 1}, "gold": 40},
+		"javelin": {"makes": "javelin", "materials": {"iron_ore": 1, "hardwood": 2}, "gold": 50, "unlocks_at": 3},
+		"great_potion": {"makes": "great_potion", "materials": {"grave_dust": 1, "beast_hide": 1}, "gold": 20},
+		"fire_flask": {"makes": "fire_flask", "materials": {"hardwood": 1, "cult_silver": 1}, "gold": 20}
+	},
+	"mercenaries": [
+		{"name": "Hask", "class": "sellsword", "cost": 250, "arrives_at": 1},
+		{"name": "Bryn", "class": "cavalier", "cost": 400, "arrives_at": 3},
+		{"name": "Skye", "class": "skyrider", "cost": 450, "arrives_at": 5},
+		{"name": "Ostra", "class": "cavalier", "cost": 500, "arrives_at": 8}
+	],
+	"spoils": {
+		"raider": {"iron_ore": 1},
+		"marksman": {"hardwood": 1},
+		"shaman": {"beast_hide": 1},
+		"warg": {"beast_hide": 1},
+		"brute": {"iron_ore": 1, "beast_hide": 1},
+		"warlord": {"iron_ore": 3},
+		"cultist": {"cult_silver": 1},
+		"necromancer": {"grave_dust": 2, "cult_silver": 1},
+		"skeleton": {"grave_dust": 1},
+		"dark_knight": {"iron_ore": 2},
+		"crossbowman": {"hardwood": 1, "iron_ore": 1},
+		"lancer": {"iron_ore": 1, "beast_hide": 1},
+		"harpy": {"beast_hide": 1},
+		"hollow_wraith": {"cult_silver": 3, "grave_dust": 2}
+	}
+}

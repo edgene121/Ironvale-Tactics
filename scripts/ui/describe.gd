@@ -3,6 +3,7 @@ extends RefCounted
 ## from the data, so descriptions cannot drift from behaviour.
 
 const Actions := preload("res://scripts/actions.gd")
+const CampRules := preload("res://scripts/data/camp_rules.gd")
 const Character := preload("res://scripts/character.gd")
 const Defs := preload("res://scripts/data/defs.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
@@ -98,6 +99,8 @@ static func item(entry: Defs.ItemDef) -> String:
 		facts.append(entry.type.capitalize() + " armour")
 	elif entry.slot == "accessory":
 		facts.append("Accessory")
+	elif entry.slot == "material":
+		facts.append("Material")
 	if not entry.modifiers.is_empty():
 		facts.append(modifiers(entry.modifiers))
 	if entry.use != null:
@@ -124,6 +127,16 @@ static func movement(unit: Unit) -> String:
 	if unit.can_ride():
 		return "On foot"
 	return ""
+
+
+## "40 gold, 2 iron ore, 1 hardwood"
+static func recipe_cost(recipe: CampRules.Recipe) -> String:
+	var parts: Array[String] = []
+	if recipe.gold > 0:
+		parts.append("%d gold" % recipe.gold)
+	for material: Defs.ItemDef in recipe.materials:
+		parts.append("%d %s" % [recipe.materials[material], material.name.to_lower()])
+	return ", ".join(parts)
 
 ## What wearing `candidate` would change for this character.
 static func equip_difference(character: Character, candidate: Defs.ItemDef) -> String:

@@ -119,6 +119,8 @@ static func encode(campaign: Campaign, battle: Battle = null) -> Dictionary:
 			"inventory": _encode_inventory(campaign.inventory),
 			"roster": roster,
 			"bonds": _encode_bonds(campaign.bonds),
+			"trained": campaign.trained,
+			"hired": campaign.hired,
 		},
 	}
 	if battle != null:
@@ -327,6 +329,14 @@ func _decode_campaign(reader: Reader) -> Campaign:
 	if campaign.roster.is_empty():
 		reader.error("the company is empty")
 	campaign.bonds = _decode_bonds(reader, campaign.roster)
+	campaign.trained = reader.strings("trained", [])
+	for hero_name in campaign.trained:
+		if not names.has(hero_name):
+			reader.error("'%s' trained but is not in the company" % hero_name)
+	campaign.hired = reader.strings("hired", [])
+	for hire_name in campaign.hired:
+		if data.camp_rules == null or data.camp_rules.mercenary(hire_name) == null:
+			reader.error("nobody called '%s' is for hire" % hire_name)
 	reader.finish()
 	return campaign
 

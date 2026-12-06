@@ -10,6 +10,7 @@ const SECTIONS := {
 	"Riders and flyers": "Mounted units move further but are slowed by woods and hills and cannot enter marsh; getting down or back up costs the action. Flyers cross any ground, water and walls included, at one point a cell, but get no cover from it. Lances hit riders hard, and arrows flyers.",
 	"Ground and weather": "Striking down from a hill adds damage. Fire skills set long grass and palisades alight; fire spreads every round and burns anyone who starts a turn in it. Palisades can be attacked until they break. Rain dampens arrows and puts out fire, snow slows everyone, and in fog neither side sees more than a few cells away.",
 	"Skirmish": "A one-off battle on a map generated from a seed: the same seed always gives the same ground. Your company keeps the experience, bonds and gold it wins there.",
+	"Base camp": "Fallen foes leave materials. At the forge, materials and gold make new equipment or rework what you have, even on a hero's back. The training ground gives a hero experience once between missions, up to one level below your best. Mercenaries arrive as the campaign goes on; the first heroes in the company line take the field and the rest wait in reserve.",
 	"Mouse": "Left click selects, moves and targets. Right click backs out. Hover over an enemy to see the ground it threatens.",
 	"Keys": "A attack, 1-9 skills and items, W wait, U undo move, M mount or dismount, Tab next hero, Space end turn, R restart mission, Esc back or menu.",
 }

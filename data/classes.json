@@ -301,5 +301,37 @@
 		"equipment": {"weapon": "talons"},
 		"priority": 85, "caution": 40,
 		"skills": {"rending_dive": 2}
+	},
+	"cavalier": {
+		"name": "Cavalier", "glyph": "Cv",
+		"description": "A hired rider with a lance. Fast on open ground; gets down for woods and marsh.",
+		"base": {"hp": 20, "sp": 8, "attack": 7, "magic": 0, "defense": 4, "resistance": 2, "movement": 4},
+		"growth": {"hp": 220, "sp": 50, "attack": 100, "defense": 60, "resistance": 30},
+		"weapons": ["lance", "sword"], "armour": ["heavy", "light"],
+		"equipment": {"weapon": "lance", "armor": "chain_mail"},
+		"mount": {"name": "Courser", "move_type": "mounted", "modifiers": {"movement": 2, "attack": 1}},
+		"priority": 95, "caution": 40,
+		"skills": {"charge": 3}
+	},
+	"skyrider": {
+		"name": "Skyrider", "glyph": "Sk",
+		"description": "Rides a tamed griffin over water, walls and woods. Wary of bows.",
+		"move_type": "flying",
+		"base": {"hp": 16, "sp": 10, "attack": 6, "magic": 2, "defense": 2, "resistance": 4, "movement": 5},
+		"growth": {"hp": 180, "sp": 60, "attack": 90, "magic": 30, "defense": 40, "resistance": 50},
+		"weapons": ["lance"], "armour": ["light"],
+		"equipment": {"weapon": "javelin", "armor": "leather_vest"},
+		"priority": 100, "caution": 50,
+		"skills": {"rending_dive": 1}
+	},
+	"sellsword": {
+		"name": "Sellsword", "glyph": "Ss",
+		"description": "An axe for hire who hits hard and asks few questions.",
+		"base": {"hp": 22, "sp": 6, "attack": 8, "magic": 0, "defense": 3, "resistance": 1, "movement": 4},
+		"growth": {"hp": 240, "sp": 40, "attack": 110, "defense": 50, "resistance": 20},
+		"weapons": ["axe"], "armour": ["heavy", "light"],
+		"equipment": {"weapon": "hand_axe", "armor": "leather_vest"},
+		"priority": 90, "caution": 30,
+		"skills": {"reckless_swing": 1, "war_cry": 4}
 	}
 }

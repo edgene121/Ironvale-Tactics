@@ -17,7 +17,7 @@ const EFFECTS: Array[String] = ["damage", "heal", "restore_sp", "push", "status"
 const PATTERNS: Array[String] = ["", "trees", "mound", "bricks", "waves", "reeds", "cross", "grass", "stakes", "stones"]
 const MODIFIABLE: Array[String] = ["attack", "magic", "defense", "resistance", "movement"]
 const BLOCKS: Array[String] = ["move", "skill", "act"]
-const SLOTS: Array[String] = ["weapon", "armor", "accessory", "consumable"]
+const SLOTS: Array[String] = ["weapon", "armor", "accessory", "consumable", "material"]
 ## The slots a character wears something in.
 const EQUIPMENT_SLOTS: Array[String] = ["weapon", "armor", "accessory"]
 
@@ -279,7 +279,7 @@ class ItemDef:
 			"consumable":
 				use = ActionDef.new(id, reader.child("use") as Reader, statuses, name)
 				use.kind = "item"
-		if slot != "consumable":
+		if slot != "consumable" and slot != "material":
 			modifiers = reader.int_map("modifiers", STATS, {})
 		reader.finish()
 

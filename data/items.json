@@ -105,5 +105,10 @@
 	"javelin": {"name": "Javelin", "description": "Thrown from the saddle.", "slot": "weapon", "type": "lance", "price": 380,
 		"range": [1, 2], "school": "physical", "versus": {"mounted": 130}, "modifiers": {"attack": 2}},
 	"talons": {"name": "Talons", "description": "Hooked for lifting prey.", "slot": "weapon", "type": "talon",
-		"range": [1, 1], "school": "physical", "modifiers": {"attack": 2}}
+		"range": [1, 1], "school": "physical", "modifiers": {"attack": 2}},
+	"iron_ore": {"name": "Iron Ore", "description": "Raw iron for blades and mail.", "slot": "material", "price": 30},
+	"hardwood": {"name": "Hardwood", "description": "Seasoned ash for bows, staves and hafts.", "slot": "material", "price": 30},
+	"beast_hide": {"name": "Beast Hide", "description": "Tough hide, good for leather armour.", "slot": "material", "price": 30},
+	"grave_dust": {"name": "Grave Dust", "description": "What the risen dead leave behind. Smiths quench poisoned edges in it.", "slot": "material", "price": 50},
+	"cult_silver": {"name": "Cult Silver", "description": "Rune-cut silver from cult regalia. It holds an enchantment.", "slot": "material", "price": 80}
 }

@@ -7,16 +7,18 @@ const MissionDef := preload("res://scripts/data/mission_def.gd")
 const Reader := preload("res://scripts/data/data_reader.gd")
 const RouteDef := preload("res://scripts/data/route_def.gd")
 const BondRules := preload("res://scripts/data/bond_rules.gd")
+const CampRules := preload("res://scripts/data/camp_rules.gd")
 const SkirmishRules := preload("res://scripts/data/skirmish_rules.gd")
 
 const DIRECTORY := "res://data"
 const TABLES: Array[String] = [
-	"terrain", "weather", "statuses", "skills", "items", "classes", "bonds", "skirmish"
+	"terrain", "weather", "statuses", "skills", "items", "classes", "bonds", "skirmish", "camp"
 ]
 
 ## Null when the tables given had none, as in tests that do not need them.
 var bond_rules: BondRules
 var skirmish_rules: SkirmishRules
+var camp_rules: CampRules
 var terrain := {}
 ## Weather id -> WeatherDef.
 var weather := {}
@@ -70,6 +72,8 @@ func load_tables(tables: Dictionary) -> bool:
 		skirmish_rules = SkirmishRules.new(
 			Reader.new(tables["skirmish"], "skirmish", errors), terrain, classes, weather
 		)
+	if tables.has("camp"):
+		camp_rules = CampRules.new(Reader.new(tables["camp"], "camp", errors), items, classes)
 	_parse(tables, "missions", missions, MissionDef.new.bind(terrain, classes, items, weather))
 	if tables.has("campaign"):
 		_read_campaign(Reader.new(tables["campaign"], "campaign", errors))
@@ -125,6 +129,13 @@ func _check_company(reader: Reader) -> void:
 		var voice := member.class_def.root().id
 		if bond_rules != null and not bond_rules.talks.has(voice):
 			reader.error("bonds have no talks for a %s like %s" % [voice, member.name])
+	if camp_rules == null:
+		return
+	for hire in camp_rules.mercenaries:
+		if names.has(hire.name):
+			reader.error("the mercenary %s shares a hero's name" % hire.name)
+		if bond_rules != null and hire.class_def != null and not bond_rules.talks.has(hire.class_def.id):
+			reader.error("bonds have no talks for a %s like %s" % [hire.class_def.id, hire.name])
 
 
 ## Burnt and broken ground must turn into terrain that exists.

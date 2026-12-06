@@ -2,6 +2,7 @@ extends Control
 ## Loads the game data and swaps between screens as they ask.
 
 const BattleScreen := preload("res://scripts/ui/battle_screen.gd")
+const CampScreen := preload("res://scripts/ui/camp_screen.gd")
 const CampaignScreen := preload("res://scripts/ui/campaign_screen.gd")
 const CompanyScreen := preload("res://scripts/ui/company_screen.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
@@ -47,6 +48,8 @@ func show_screen(destination: String, payload: Variant = null) -> void:
 			next = CompanyScreen.new(session)
 		"shop":
 			next = ShopScreen.new(session)
+		"camp":
+			next = CampScreen.new(session)
 		"battle":
 			next = BattleScreen.new(session, payload)
 		"result":

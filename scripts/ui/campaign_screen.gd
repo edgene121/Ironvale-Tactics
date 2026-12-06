@@ -33,6 +33,7 @@ func _ready() -> void:
 		begin,
 		UiKit.button("Company and equipment", go.bind("company")),
 		UiKit.button("Armoury", go.bind("shop")),
+		UiKit.button("Base camp", go.bind("camp")),
 		_bonds_button(),
 		UiKit.button("Skirmish", go.bind("skirmish", "campaign")),
 		UiKit.button("Save game", open_save_dialog),
