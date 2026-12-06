@@ -39,6 +39,10 @@
 		{"turn": 6, "enemies": [{"class": "cultist", "level": 8, "at": [15, 6]}]}
 	],
 	"commander": "defensive",
+	"events": [
+		{"id": "audience", "when": {"type": "turn", "turn": 1}, "then": [{"type": "say", "lines": [["The Hollow King", "A century I have waited on this shrine. Come, and be the first to kneel."]]}]},
+		{"id": "sealed", "when": {"type": "enters", "area": [[11, 2], [13, 7]]}, "then": [{"type": "terrain", "cells": [[12, 8]], "to": "G", "announce": "The doors of the Spire grind shut behind you"}, {"type": "say", "lines": [["The Hollow King", "No one leaves my hall."]]}]}
+	],
 	"objective": {"type": "defeat_leader"},
 	"reward": {"gold": 500}
 }

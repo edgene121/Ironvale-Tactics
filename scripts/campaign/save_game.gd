@@ -15,7 +15,8 @@ const Reader := preload("res://scripts/data/data_reader.gd")
 const Unit := preload("res://scripts/unit.gd")
 
 ## Saves from version 1 onward load; fields added since then are optional.
-## Version 3 records whose turn a saved battle stopped in.
+## Version 3 records whose turn a saved battle stopped in, and the scripted
+## events that have happened.
 const VERSION := 3
 const AUTOSAVE := "auto"
 const MANUAL_SLOTS: Array[String] = ["1", "2", "3"]
@@ -134,6 +135,7 @@ static func encode(campaign: Campaign, battle: Battle = null) -> Dictionary:
 			"inventory": _encode_inventory(battle.inventory),
 			"units": units,
 			"bonds": _encode_bonds(battle.bonds),
+			"events": battle.events.fired,
 		}
 		result["battle"].merge(_encode_field(battle))
 	return result
@@ -379,6 +381,11 @@ func _decode_battle(reader: Reader, campaign: Campaign) -> Battle:
 	battle.inventory = Inventory.new(MissionDef.read_stock(reader, "inventory", data.items))
 	battle.bonds = _decode_bonds(reader, campaign.roster)
 	_decode_field(reader, battle)
+	for event_id in battle.events.restore(reader.strings("events", [])):
+		reader.error("'%s' is not an event of this mission, or is listed twice" % event_id)
+	var goal: Variant = battle.events.current_objective()
+	if goal != null:
+		battle.objective = goal
 	var heroes: Array[String] = []
 	var summoners := {}
 	for entry: Reader in reader.children("units"):

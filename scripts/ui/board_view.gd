@@ -191,6 +191,14 @@ func _draw_terrain(cell: Vector2i) -> void:
 					at.call(stake - 0.08, 0.9), at.call(stake + 0.08, 0.9), at.call(stake + 0.08, 0.25), at.call(stake, 0.1),
 					at.call(stake - 0.08, 0.25),
 				]), shade)
+		"gate":
+			for bar: float in [0.25, 0.5, 0.75]:
+				draw_line(at.call(bar, 0.08), at.call(bar, 0.92), shade, 3.0)
+			for band: float in [0.3, 0.7]:
+				draw_line(at.call(0.08, band), at.call(0.92, band), light, 2.0)
+		"planks":
+			for seam: float in [0.2, 0.4, 0.6, 0.8]:
+				draw_line(at.call(seam, 0.0), at.call(seam, 1.0), shade, 1.5)
 		"stones":
 			for stone: Vector3 in [Vector3(0.3, 0.35, 0.12), Vector3(0.68, 0.45, 0.15), Vector3(0.4, 0.72, 0.1)]:
 				draw_circle(at.call(stone.x, stone.y), rect.size.x * stone.z, shade)

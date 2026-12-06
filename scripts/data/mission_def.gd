@@ -3,6 +3,7 @@ extends RefCounted
 
 const Character := preload("res://scripts/character.gd")
 const Defs := preload("res://scripts/data/defs.gd")
+const EventDef := preload("res://scripts/data/event_def.gd")
 const Objective := preload("res://scripts/objective.gd")
 const Reader := preload("res://scripts/data/data_reader.gd")
 const Unit := preload("res://scripts/unit.gd")
@@ -53,6 +54,8 @@ var sets_flags: Array[String] = []
 var weather: Defs.WeatherDef
 ## The enemy commander's temperament, or null for an even-handed one.
 var commander: Defs.CommanderDef
+## Scripted moments: talk, reinforcements, new goals, gates that open.
+var events: Array[EventDef] = []
 
 
 func _init(
@@ -88,10 +91,13 @@ func _init(
 	var sky := reader.choice("weather", weather_table.keys(), "")
 	weather = weather_table.get(sky)
 	commander = commander_table.get(reader.choice("commander", commander_table.keys(), ""))
+	for entry: Reader in reader.children("events", []):
+		events.append(EventDef.new(entry, _read_spawn.bind(classes, items)))
 	reader.finish()
 	_name_enemies()
 	if reader.error_count() == errors_before:
 		_validate_positions(reader, terrain)
+		_validate_events(reader, terrain)
 
 
 ## Reads who a character is. A name is required unless `default_name` is given.
@@ -131,10 +137,14 @@ static func read_stock(reader: Reader, key: String, items: Dictionary) -> Dictio
 	return result
 
 
+## Enemies on the field, in waves and brought by events.
 func all_spawns() -> Array[Spawn]:
 	var result := enemies.duplicate()
 	for wave in waves:
 		result.append_array(wave.spawns)
+	for event in events:
+		for effect in event.effects_of("reinforce"):
+			result.append_array(effect.spawns)
 	return result
 
 
@@ -201,12 +211,61 @@ func _validate_positions(reader: Reader, terrain: Dictionary) -> void:
 		# Later arrivals may share cells with units that have since moved on.
 		for spawn in wave.spawns:
 			_check_standing(reader, terrain, spawn.cell, spawn.character.class_def.starting_move_type(), {})
-	if objective.kind == "reach":
-		_check_standing(reader, terrain, objective.cell, "foot", {})
-	if objective.kind == "defeat_leader" and not all_spawns().any(
+	_check_objective(reader, terrain, objective)
+
+
+## A goal to reach must be ground a hero can stand on, and a leader to defeat
+## must exist somewhere in the mission.
+func _check_objective(reader: Reader, terrain: Dictionary, goal: Objective) -> void:
+	if goal.kind == "reach":
+		_check_standing(reader, terrain, goal.cell, "foot", {})
+	if goal.kind == "defeat_leader" and not all_spawns().any(
 		func(spawn: Spawn) -> bool: return spawn.is_leader
 	):
 		reader.error("the objective needs an enemy marked as leader")
+
+
+## Events must name things that exist: cells on the map, terrain, foes, and
+## flags some other event sets.
+func _validate_events(reader: Reader, terrain: Dictionary) -> void:
+	var ids := {}
+	var flags := {}
+	var names := {}
+	for spawn in all_spawns():
+		names[spawn.character.name] = true
+	for event in events:
+		if ids.has(event.id):
+			reader.error("two events are called '%s'" % event.id)
+		ids[event.id] = true
+		for effect in event.effects_of("set"):
+			flags[effect.flag] = true
+	var bounds := Rect2i(Vector2i.ZERO, Vector2i(rows[0].length(), rows.size()))
+	for event in events:
+		var trigger := event.trigger
+		var where := "event '%s'" % event.id
+		if trigger.kind == "enters" and not bounds.encloses(trigger.area):
+			reader.error("%s: the area goes off the map" % where)
+		if trigger.kind == "falls" and not names.has(trigger.unit_name):
+			reader.error("%s: no enemy is called '%s'" % [where, trigger.unit_name])
+		if trigger.kind == "flag" and not flags.has(trigger.flag):
+			reader.error("%s: no event sets the flag '%s'" % [where, trigger.flag])
+		for effect in event.effects:
+			match effect.kind:
+				"reinforce":
+					for spawn: Spawn in effect.spawns:
+						_check_standing(reader, terrain, spawn.cell, spawn.character.class_def.starting_move_type(), {})
+				"objective":
+					_check_objective(reader, terrain, effect.objective)
+				"terrain":
+					if not terrain.has(effect.symbol):
+						reader.error("%s: unknown terrain '%s'" % [where, effect.symbol])
+					for cell in effect.cells:
+						if not bounds.has_point(cell):
+							reader.error("%s: %s is outside the map" % [where, cell])
+				"orders":
+					for unit_name in effect.units:
+						if not names.has(unit_name):
+							reader.error("%s: no enemy is called '%s'" % [where, unit_name])
 
 
 func _check_standing(

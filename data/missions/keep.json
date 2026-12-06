@@ -5,11 +5,11 @@
 		"ff.....#######",
 		"f......#.h.h.#",
 		"...ff..#.....#",
-		"...f.......+.#",
+		"...f...G...+.#",
 		"..~~...##.##.#",
 		"..~~...#.....#",
 		"..~~...##.##.#",
-		"...f.......+.#",
+		"...f...G...+.#",
 		"...ff..#.....#",
 		"f......#.h.h.#",
 		"ff.....#######"
@@ -32,6 +32,10 @@
 		]}
 	],
 	"commander": "aggressive",
+	"events": [
+		{"id": "gates", "when": {"type": "turn", "turn": 1}, "then": [{"type": "say", "lines": [["Gorrak", "Bar the gates! Let them break their teeth on my walls."], ["Aldric", "Those were my gates, Gorrak. I know where they are weakest."]]}]},
+		{"id": "sally", "when": {"type": "turn", "turn": 3, "team": "enemy"}, "then": [{"type": "say", "lines": [["Gorrak", "Open the gates! Out, and finish them!"]]}, {"type": "terrain", "cells": [[7, 3], [7, 7]], "to": ".", "announce": "The keep gates swing open"}, {"type": "orders", "units": ["Brute A", "Brute B"], "behavior": "aggressive"}]}
+	],
 	"objective": {"type": "defeat_leader"},
 	"reward": {"gold": 600}
 }

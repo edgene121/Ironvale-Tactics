@@ -9,6 +9,7 @@ const Defs := preload("res://scripts/data/defs.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
 const Inventory := preload("res://scripts/inventory.gd")
+const MissionEvents := preload("res://scripts/mission_events.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
 const Objective := preload("res://scripts/objective.gd")
 const RouteDef := preload("res://scripts/data/route_def.gd")
@@ -175,6 +176,15 @@ static func build_battle(
 				wave.units.append(_enemy(spawn, levels))
 		if not wave.units.is_empty():
 			battle.waves.append(wave)
+	battle.events = MissionEvents.new(mission.events)
+	for event in mission.events:
+		var held: Array[Unit] = []
+		for effect in event.effects_of("reinforce"):
+			for spawn: MissionDef.Spawn in effect.spawns:
+				if spawn.appears(set_flags):
+					held.append(_enemy(spawn, levels))
+		if not held.is_empty():
+			battle.events.reserves[event.id] = held
 	return battle
 
 

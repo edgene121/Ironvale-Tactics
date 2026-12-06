@@ -11,6 +11,7 @@ const Experience := preload("res://scripts/experience.gd")
 const Field := preload("res://scripts/field.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
 const Inventory := preload("res://scripts/inventory.gd")
+const MissionEvents := preload("res://scripts/mission_events.gd")
 const Objective := preload("res://scripts/objective.gd")
 const Unit := preload("res://scripts/unit.gd")
 
@@ -18,6 +19,8 @@ signal message(text: String)
 ## Something visible happened on a cell. `kind` is "damage", "heal", "sp",
 ## "status", "level" or "bond".
 signal unit_affected(cell: Vector2i, kind: String, text: String)
+## A scripted event has somebody speak: EventDef.Line entries.
+signal spoken(lines: Array)
 
 ## Skill points every unit recovers at the start of its team's turn.
 const SP_PER_TURN := 1
@@ -47,6 +50,8 @@ var inventory := Inventory.new()
 var bonds := Bonds.new(null)
 ## Waves still to come, in any order.
 var waves: Array[Wave] = []
+## The mission's scripted events and which have happened.
+var events := MissionEvents.new()
 var active_team: Unit.Team = Unit.Team.PLAYER
 var turn := 1
 ## Orders, words and tallies, for the replay and the report.
@@ -211,6 +216,7 @@ func use(actor: Unit, action: Defs.ActionDef, target: Vector2i) -> bool:
 	if summon != null:
 		_summon(actor, summon, target)
 	_settle_falls()
+	check_events()
 	if actor.team != Unit.Team.PLAYER:
 		return true
 	var lesson := Experience.award_for(actor, outcomes)
@@ -267,6 +273,7 @@ func wait(unit: Unit) -> void:
 	if _can_command(unit):
 		_order(BattleLog.Command.new("wait", units.find(unit)))
 		unit.has_acted = true
+		check_events()
 
 
 ## Whether `unit` may get down from its mount, or back up, where it stands.
@@ -292,6 +299,7 @@ func switch_mount(unit: Unit) -> bool:
 	else:
 		message.emit("%s gets down from the %s" % [unit.name, ride.name.to_lower()])
 	unit_affected.emit(unit.cell, "status", "Mounted" if unit.mounted else "On foot")
+	check_events()
 	return true
 
 
@@ -324,6 +332,7 @@ func end_turn() -> void:
 		_admit_reinforcements()
 	for unit in living(active_team):
 		_begin_turn(unit)
+	check_events()
 
 
 func is_over() -> bool:
@@ -341,9 +350,66 @@ func _admit_reinforcements() -> void:
 			continue
 		waves.erase(wave)
 		for unit in wave.units:
-			unit.cell = _free_cell_near(unit.cell, unit.move_type)
-			units.append(unit)
-			message.emit("%s arrives" % unit.name)
+			_arrive(unit)
+
+
+## Sets off every scripted event whose moment has come, including those that
+## wait for a flag another one sets. Safe to call at any time: each event
+## happens once.
+func check_events() -> void:
+	var due := events.due(self)
+	while not due.is_empty() and not is_over():
+		for event in due:
+			_happen(event)
+		due = events.due(self)
+
+
+func _happen(event: MissionEvents.EventDef) -> void:
+	var arriving := events.take(event)
+	for effect in event.effects:
+		match effect.kind:
+			"say":
+				for line in effect.lines:
+					message.emit("%s: %s" % [line.speaker, line.text])
+				spoken.emit(effect.lines)
+			"reinforce":
+				for unit in arriving:
+					_arrive(unit)
+					# Newcomers wait for their side's next turn.
+					unit.has_acted = unit.team == active_team
+				arriving.clear()
+			"objective":
+				objective = effect.objective
+				message.emit(effect.announcement if effect.announcement != "" else "New objective: " + objective.describe())
+			"terrain":
+				_reshape(effect.cells, effect.symbol)
+				if effect.announcement != "":
+					message.emit(effect.announcement)
+			"orders":
+				for unit in living(Unit.Team.ENEMY):
+					if effect.units.is_empty() or effect.units.has(unit.name):
+						unit.behavior = effect.behavior
+						unit.alerted = true
+
+
+## Turns `cells` into the terrain `symbol`, leaving alone any cell where the
+## unit standing there could not stand afterwards.
+func _reshape(cells: Array[Vector2i], symbol: String) -> void:
+	for cell in cells:
+		var standing := unit_at(cell)
+		var ground: Defs.TerrainDef = grid.terrain_table()[symbol]
+		if standing != null and ground.cost_for(standing.move_type) == 0:
+			continue
+		grid.set_terrain(cell, symbol)
+		if not ground.flammable:
+			field.fires.erase(cell)
+		unit_affected.emit(cell, "status", ground.name)
+
+
+func _arrive(unit: Unit) -> void:
+	unit.cell = _free_cell_near(unit.cell, unit.move_type)
+	units.append(unit)
+	message.emit("%s arrives" % unit.name)
 
 
 ## `cell` itself, or the closest cell where a unit of this move type can appear.
@@ -528,6 +594,7 @@ func snapshot() -> RefCounted:
 	copy.bonds = bonds.clone()
 	copy.active_team = active_team
 	copy.turn = turn
+	copy.events = events.copy()
 	for unit in units:
 		copy.units.append(unit.copy())
 	for i in units.size():

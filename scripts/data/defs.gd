@@ -14,7 +14,7 @@ const TARGETS: Array[String] = ["enemy", "ally", "self", "cell"]
 const AFFECTS: Array[String] = ["enemies", "allies", "all"]
 const EFFECTS: Array[String] = ["damage", "heal", "restore_sp", "push", "status", "cleanse", "summon", "ignite"]
 ## Decorations the board knows how to draw over a terrain colour.
-const PATTERNS: Array[String] = ["", "trees", "mound", "bricks", "waves", "reeds", "cross", "grass", "stakes", "stones"]
+const PATTERNS: Array[String] = ["", "trees", "mound", "bricks", "waves", "reeds", "cross", "grass", "stakes", "stones", "gate", "planks"]
 const MODIFIABLE: Array[String] = ["attack", "magic", "defense", "resistance", "movement"]
 const BLOCKS: Array[String] = ["move", "skill", "act"]
 const SLOTS: Array[String] = ["weapon", "armor", "accessory", "consumable", "material"]

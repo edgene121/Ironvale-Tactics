@@ -28,6 +28,10 @@
 		]}
 	],
 	"commander": "defensive",
+	"events": [
+		{"id": "watchers", "when": {"type": "enters", "area": [[6, 2], [9, 6]]}, "then": [{"type": "say", "lines": [["Raider", "Intruders in the pass! Wake the camp!"]]}, {"type": "orders", "behavior": "aggressive"}]},
+		{"id": "rockfall", "when": {"type": "turn", "turn": 6}, "then": [{"type": "terrain", "cells": [[7, 4], [8, 4]], "to": "r", "announce": "The old rockfall gives way, opening a path through the middle of the pass"}]}
+	],
 	"objective": {"type": "reach", "cell": [14, 4], "turn_limit": 14},
 	"reward": {"gold": 360, "items": {"march_boots": 1, "fire_flask": 2}}
 }

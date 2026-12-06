@@ -8,5 +8,7 @@
 	"+": {"name": "Shrine", "pattern": "cross", "color": "a99bc4", "cost": {"foot": 1, "beast": 1, "mounted": 1}, "defense": 1, "heal": 4},
 	"g": {"name": "Long grass", "pattern": "grass", "color": "7a9a45", "cost": {"foot": 1, "beast": 1, "mounted": 1}, "burns_into": "."},
 	"p": {"name": "Palisade", "pattern": "stakes", "color": "7a5a3a", "durability": 18, "breaks_into": "r", "burns_into": "r"},
-	"r": {"name": "Rubble", "pattern": "stones", "color": "77706a", "cost": {"foot": 2, "beast": 2, "mounted": 3}, "defense": 1}
+	"r": {"name": "Rubble", "pattern": "stones", "color": "77706a", "cost": {"foot": 2, "beast": 2, "mounted": 3}, "defense": 1},
+	"G": {"name": "Gate", "pattern": "gate", "color": "6b4a2e", "durability": 30, "breaks_into": "r"},
+	"=": {"name": "Bridge", "pattern": "planks", "color": "8a6a44", "cost": {"foot": 1, "beast": 1, "mounted": 1}}
 }

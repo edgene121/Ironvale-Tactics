@@ -10,6 +10,7 @@ const Defs := preload("res://scripts/data/defs.gd")
 const Describe := preload("res://scripts/ui/describe.gd")
 const EnemyAI := preload("res://scripts/enemy_ai.gd")
 const HelpDialog := preload("res://scripts/ui/help_dialog.gd")
+const TalkDialog := preload("res://scripts/ui/talk_dialog.gd")
 const ThreatMap := preload("res://scripts/ai/threat_map.gd")
 const TurnLogDialog := preload("res://scripts/ui/turn_log_dialog.gd")
 const Field := preload("res://scripts/field.gd")
@@ -70,7 +71,9 @@ func _ready() -> void:
 	enemy_timer.timeout.connect(advance_enemy)
 	add_child(enemy_timer)
 
+	battle.spoken.connect(_hear)
 	panel.add_message("Objective: " + battle.objective.describe())
+	battle.check_events()
 	_resume_battle()
 
 
@@ -269,6 +272,15 @@ func _ready_heroes() -> Array[Unit]:
 		func(unit: Unit) -> bool: return not unit.has_acted
 	))
 	return result
+
+
+## Shows what a scripted event has somebody say. The enemy waits until the
+## dialog is closed.
+func _hear(lines: Array) -> void:
+	if modal is TalkDialog:
+		modal.add_lines(lines)
+	else:
+		open(TalkDialog.new(lines))
 
 
 ## --- Menus and keys ----------------------------------------------------------

@@ -22,6 +22,9 @@
 		{"class": "cultist", "level": 6, "at": [8, 6]},
 		{"class": "dark_knight", "level": 6, "at": [13, 1], "behavior": "hold"}
 	],
+	"events": [
+		{"id": "shaft", "when": {"type": "enters", "area": [[9, 0], [14, 2]]}, "then": [{"type": "say", "lines": [["Dark Knight", "None seal the shaft while I stand."]]}, {"type": "orders", "units": ["Dark Knight"], "behavior": "aggressive"}, {"type": "objective", "objective": {"type": "rout", "turn_limit": 12}, "announce": "The shaft is choked with the dead: clear the mines of every foe within 12 turns"}]}
+	],
 	"objective": {"type": "reach", "cell": [14, 0], "turn_limit": 10},
 	"sets": ["mines_sealed"],
 	"reward": {"gold": 220, "items": {"ether": 2}}

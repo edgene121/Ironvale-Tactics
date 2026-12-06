@@ -10,6 +10,7 @@ const ReplayScreen := preload("res://scripts/ui/replay_screen.gd")
 const ResultScreen := preload("res://scripts/ui/result_screen.gd")
 const ShopScreen := preload("res://scripts/ui/shop_screen.gd")
 const SkirmishScreen := preload("res://scripts/ui/skirmish_screen.gd")
+const TalkDialog := preload("res://scripts/ui/talk_dialog.gd")
 const TitleScreen := preload("res://scripts/ui/title_screen.gd")
 const Unit := preload("res://scripts/unit.gd")
 
@@ -17,6 +18,9 @@ const Unit := preload("res://scripts/unit.gd")
 const DIRECTORY := "user://test_ui_saves"
 
 var main: Control
+## Set to look at the words spoken when a battle opens; otherwise they are
+## waved away, as most tests are about something else.
+var keep_talk := false
 
 
 func clean_up() -> void:
@@ -58,6 +62,9 @@ func press(text: String) -> bool:
 		if button.text.begins_with(text) and not button.disabled:
 			button.pressed.emit()
 			await settle()
+			if not keep_talk and main.screen.modal is TalkDialog:
+				main.screen.close_dialog()
+				await settle()
 			return true
 	check(false, "no enabled button '%s'" % text)
 	return false
@@ -261,7 +268,7 @@ func test_the_report_and_replay_of_a_won_battle() -> void:
 	enemies[0].hp = 1
 	await key(KEY_ESCAPE)
 	await press("Turn log")
-	check(labels(screen.modal).contains("Nothing has happened yet."), "an empty log")
+	check(labels(screen.modal).contains("Aldric: Raiders on the far bank"), "the opening words are logged")
 	await press("Close")
 	await mouse(hero.cell)
 	await mouse(enemies[0].cell)
@@ -504,3 +511,21 @@ func test_leaving_an_ironman_battle_keeps_its_losses() -> void:
 	var resumed: BattleScreen = main.screen
 	check(not resumed.battle.units[fallen].is_alive(), "the fallen hero stays fallen")
 	check(resumed.battle.units[waited].has_acted, "the order stands")
+
+
+## The first mission opens with a few words, which hold the battle until read.
+func test_a_battle_opens_with_scripted_words() -> void:
+	keep_talk = true
+	await launch()
+	await new_campaign()
+	await press("Begin mission")
+	var screen: BattleScreen = main.screen
+	check(screen.modal is TalkDialog, "the talk is shown")
+	check(labels(screen.modal).contains("Aldric"), "with its speaker")
+	await key(KEY_ENTER)
+	check(screen.modal is TalkDialog, "a second line follows")
+	check(labels(screen.modal).contains("Brenna"), "spoken by another")
+	await key(KEY_ENTER)
+	check(screen.modal == null, "closed after the last line")
+	await key(KEY_ENTER)
+	check(screen.battle.record.lines.size() >= 2, "the words are in the turn log")

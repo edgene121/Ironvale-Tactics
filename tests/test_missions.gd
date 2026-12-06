@@ -142,6 +142,11 @@ func test_shipped_maps_are_connected() -> void:
 	for id in data.mission_order:
 		var mission: Variant = data.missions[id]
 		var battle := Campaign.build_battle(data, mission, [] as Array[Character])
+		# Gates and palisades can be broken, so the way through them counts.
+		for y in battle.grid.height:
+			for x in battle.grid.width:
+				if battle.grid.is_structure(Vector2i(x, y)):
+					battle.grid.set_terrain(Vector2i(x, y), battle.grid.terrain_at(Vector2i(x, y)).breaks_into)
 		var found := battle.grid.search(mission.deployment[0], 999, "foot")
 		var wanted: Array = mission.deployment.duplicate()
 		for spawn: Variant in mission.all_spawns():

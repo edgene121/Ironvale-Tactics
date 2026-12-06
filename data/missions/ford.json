@@ -17,6 +17,10 @@
 		{"class": "raider", "at": [9, 5]},
 		{"class": "marksman", "at": [9, 3], "behavior": "guard"}
 	],
+	"events": [
+		{"id": "crossing", "when": {"type": "turn", "turn": 1}, "then": [{"type": "say", "lines": [["Aldric", "Raiders on the far bank. Keep together and use the trees."], ["Brenna", "I count four. The one with the bow is mine."]]}]},
+		{"id": "nerve", "when": {"type": "fallen", "count": 2}, "then": [{"type": "say", "lines": [["Raider", "They're cutting us to pieces! Rush them, all of you!"]]}, {"type": "orders", "behavior": "aggressive"}]}
+	],
 	"objective": {"type": "rout"},
 	"reward": {
 		"gold": 180,

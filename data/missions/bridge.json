@@ -25,6 +25,10 @@
 		{"turn": 5, "enemies": [{"class": "raider", "level": 7, "at": [14, 9]}, {"class": "warg", "level": 6, "at": [14, 5]}]}
 	],
 	"weather": "rain",
+	"events": [
+		{"id": "rising", "when": {"type": "turn", "turn": 4}, "then": [{"type": "say", "lines": [["Corin", "The river is climbing the banks. Two more turns and the ford is gone."]]}]},
+		{"id": "flood", "when": {"type": "turn", "turn": 6}, "then": [{"type": "terrain", "cells": [[6, 3], [7, 3]], "to": "w", "announce": "The Greywater floods the ford"}]}
+	],
 	"objective": {"type": "survive", "turns": 6},
 	"sets": ["bridge_held"],
 	"reward": {"gold": 240, "items": {"potion": 2}}

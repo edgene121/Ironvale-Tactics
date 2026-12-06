@@ -1,5 +1,7 @@
 extends SceneTree
 ## Run with: godot --headless --path . --script tests/run_tests.gd
+## Names after `--` limit the run to test files containing any of them, as in
+## `... --script tests/run_tests.gd -- events save`.
 ##
 ## Runs every `test_*` method of every tests/test_*.gd file. A test fails when a
 ## check fails, when it makes no checks, or when the engine reports an error
@@ -31,6 +33,11 @@ func _run() -> void:
 	var failed: Array[String] = []
 	var files := Array(DirAccess.get_files_at(DIRECTORY))
 	files.sort()
+	var wanted := OS.get_cmdline_user_args()
+	if not wanted.is_empty():
+		files = files.filter(func(file: String) -> bool:
+			return Array(wanted).any(func(part: String) -> bool: return file.contains(part))
+		)
 	for file: String in files:
 		if not (file.begins_with("test_") and file.ends_with(".gd")):
 			continue

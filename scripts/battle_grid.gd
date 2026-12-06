@@ -36,6 +36,11 @@ func contains(cell: Vector2i) -> bool:
 	return cell.x >= 0 and cell.y >= 0 and cell.x < width and cell.y < height
 
 
+## Symbol -> TerrainDef, every kind of ground the map may turn into.
+func terrain_table() -> Dictionary:
+	return _terrain
+
+
 func terrain_at(cell: Vector2i) -> Defs.TerrainDef:
 	return _terrain[_rows[cell.y][cell.x]]
 

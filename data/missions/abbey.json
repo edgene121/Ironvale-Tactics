@@ -24,6 +24,10 @@
 		{"class": "harpy", "level": 6, "at": [14, 9]}
 	],
 	"commander": "defensive",
+	"events": [
+		{"id": "chapel", "when": {"type": "enters", "area": [[6, 2], [10, 6]]}, "then": [{"type": "say", "lines": [["Brother Aurel", "Rise, brothers. We have guests at vespers."]]}]},
+		{"id": "graves", "when": {"type": "turn", "turn": 3, "team": "enemy"}, "then": [{"type": "reinforce", "enemies": [{"name": "Risen Brother", "class": "skeleton", "level": 6, "at": [14, 0]}, {"name": "Risen Novice", "class": "skeleton", "level": 6, "at": [14, 9]}]}]}
+	],
 	"objective": {"type": "defeat_leader"},
 	"reward": {"gold": 320, "items": {"remedy": 2}}
 }

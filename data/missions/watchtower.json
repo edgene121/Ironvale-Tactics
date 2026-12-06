@@ -34,6 +34,11 @@
 			{"name": "Straggler", "class": "raider", "level": 4, "at": [0, 1]}
 		]}
 	],
+	"events": [
+		{"id": "beacon", "when": {"type": "turn", "turn": 1}, "then": [{"type": "say", "lines": [["Aldric", "The beacon is lit. Seven turns, and the garrison rides in."], ["Dessa", "Then let us make them long ones for the witch."]]}]},
+		{"id": "witch", "when": {"type": "turn", "turn": 4}, "then": [{"type": "say", "lines": [["Bog Witch", "Burn the tower, and the fools inside it!"]]}]},
+		{"id": "witch_falls", "when": {"type": "falls", "unit": "Bog Witch"}, "then": [{"type": "say", "lines": [["Brenna", "The witch is down! Her beasts will lose heart."]]}, {"type": "orders", "units": ["Grey Warg", "Black Warg"], "behavior": "guard"}]}
+	],
 	"objective": {"type": "survive", "turns": 7},
 	"reward": {"gold": 300, "items": {"great_potion": 2, "wardens_blade": 1}}
 }
