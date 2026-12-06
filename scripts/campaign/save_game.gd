@@ -300,6 +300,8 @@ static func _encode_unit(unit: Unit, everyone: Array[Unit]) -> Dictionary:
 		for phase in unit.phases:
 			forms.append({"character": _encode_character(phase.character), "announce": phase.announcement})
 		result["phases"] = forms
+	if unit.can_ride():
+		result["mounted"] = unit.mounted
 	if unit.summoner != null:
 		result["summoner"] = everyone.find(unit.summoner)
 	return result
@@ -394,6 +396,9 @@ func _decode_unit(reader: Reader, battle: Battle, summoners: Dictionary) -> Unit
 		return null
 	var team := TEAMS.find(reader.choice("team", TEAMS)) as Unit.Team
 	var unit := Unit.new(character, maxi(team, 0) as Unit.Team, reader.cell("at"))
+	unit.mounted = reader.boolean("mounted", unit.mounted)
+	if unit.mounted and not unit.can_ride():
+		reader.error("%s has no mount to ride" % unit.name)
 	for entry: Reader in reader.children("conditions"):
 		var status_id := entry.choice("status", data.statuses.keys())
 		var turns := _bounded(entry, "turns", 1, 1000)

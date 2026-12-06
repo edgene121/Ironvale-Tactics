@@ -36,7 +36,7 @@ func terrain_at(cell: Vector2i) -> Defs.TerrainDef:
 func move_cost(cell: Vector2i, move_type: String) -> int:
 	if not contains(cell):
 		return 0
-	return terrain_at(cell).costs.get(move_type, 0)
+	return terrain_at(cell).cost_for(move_type)
 
 
 func is_passable(cell: Vector2i, move_type: String) -> bool:

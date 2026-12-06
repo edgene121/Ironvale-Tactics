@@ -193,11 +193,11 @@ func _validate_positions(reader: Reader, terrain: Dictionary) -> void:
 	for cell in deployment:
 		_check_standing(reader, terrain, cell, "foot", taken)
 	for spawn in enemies:
-		_check_standing(reader, terrain, spawn.cell, spawn.character.class_def.move_type, taken)
+		_check_standing(reader, terrain, spawn.cell, spawn.character.class_def.starting_move_type(), taken)
 	for wave in waves:
 		# Later arrivals may share cells with units that have since moved on.
 		for spawn in wave.spawns:
-			_check_standing(reader, terrain, spawn.cell, spawn.character.class_def.move_type, {})
+			_check_standing(reader, terrain, spawn.cell, spawn.character.class_def.starting_move_type(), {})
 	if objective.kind == "reach":
 		_check_standing(reader, terrain, objective.cell, "foot", {})
 	if objective.kind == "defeat_leader" and not all_spawns().any(
@@ -212,7 +212,7 @@ func _check_standing(
 	var inside := cell.x >= 0 and cell.y >= 0 and cell.y < rows.size() and cell.x < rows[0].length()
 	if not inside:
 		reader.error("%s is outside the map" % cell)
-	elif not terrain[rows[cell.y][cell.x]].costs.has(move_type):
+	elif terrain[rows[cell.y][cell.x]].cost_for(move_type) == 0:
 		reader.error("nobody can stand at %s" % cell)
 	elif taken.has(cell):
 		reader.error("two units start at %s" % cell)

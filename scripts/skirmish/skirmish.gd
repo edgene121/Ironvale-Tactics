@@ -7,6 +7,7 @@ extends RefCounted
 const Battle := preload("res://scripts/battle.gd")
 const Campaign := preload("res://scripts/campaign/campaign.gd")
 const Character := preload("res://scripts/character.gd")
+const Defs := preload("res://scripts/data/defs.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
 const MapGenerator := preload("res://scripts/skirmish/map_generator.gd")
@@ -226,7 +227,7 @@ func _leader_cost(enemies: Array) -> int:
 func _leader() -> Dictionary:
 	var choices: Array = data.skirmish_rules.leaders.keys()
 	var id: String = choices[_squad_rng.randi_range(0, choices.size() - 1)]
-	var cells := _enemy_cells(data.classes[id].move_type)
+	var cells := _enemy_cells(data.classes[id].starting_move_type())
 	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x > b.x)
 	var cell := cells[0]
 	_taken[cell] = true
@@ -249,7 +250,7 @@ func _squad(budget: int, objective: String) -> Array:
 		picks.append(_cheapest(costs))
 	var result: Array = []
 	for id in picks:
-		var cells := _enemy_cells(data.classes[id].move_type)
+		var cells := _enemy_cells(data.classes[id].starting_move_type())
 		if cells.is_empty():
 			break
 		var cell := cells[_squad_rng.randi_range(0, cells.size() - 1)]
@@ -282,8 +283,8 @@ func _enemy_cells(move_type: String) -> Array[Vector2i]:
 	var cells := layout.reachable_columns(layout.size.x / 2 + 1, layout.size.x - 1)
 	var result: Array[Vector2i] = []
 	result.assign(cells.filter(func(cell: Vector2i) -> bool:
-		var costs: Dictionary = data.terrain[layout.rows[cell.y][cell.x]].costs
-		return not _taken.has(cell) and costs.has(move_type)
+		var ground: Defs.TerrainDef = data.terrain[layout.rows[cell.y][cell.x]]
+		return not _taken.has(cell) and ground.cost_for(move_type) > 0
 	))
 	return result
 

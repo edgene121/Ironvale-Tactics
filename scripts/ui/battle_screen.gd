@@ -129,6 +129,11 @@ func wait_selected() -> void:
 		_after_action()
 
 
+func switch_mount() -> void:
+	if phase == Phase.PLAYER and selected != null and battle.switch_mount(selected):
+		_after_action()
+
+
 func undo_move() -> void:
 	if phase == Phase.PLAYER and selected != null and battle.undo_move(selected):
 		aiming = null
@@ -323,6 +328,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			wait_selected()
 		KEY_U:
 			undo_move()
+		KEY_M:
+			switch_mount()
 		KEY_A:
 			if selected != null:
 				choose(selected.attack_action())
@@ -415,6 +422,11 @@ func _commands() -> Array[BattlePanel.Command]:
 			amount = "x%d" % battle.inventory.count(battle.inventory.item_for(action))
 		var key := "%d  " % (i + 1) if i < 9 else ""
 		list.append(_action_command("%s%s (%s)" % [key, action.name, amount], action))
+	if selected.can_ride():
+		var ride := BattlePanel.Command.new("M  Dismount" if selected.mounted else "M  Mount", switch_mount)
+		ride.enabled = battle.can_switch_mount(selected)
+		ride.tooltip = "Costs the action. %s" % Describe.modifiers(selected.character.class_def.mount.modifiers)
+		list.append(ride)
 	list.append(BattlePanel.Command.new("W  Wait", wait_selected))
 	var undo := BattlePanel.Command.new("U  Undo move", undo_move)
 	undo.enabled = battle.can_undo_move(selected)

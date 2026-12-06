@@ -42,6 +42,7 @@ static func effect(entry: Defs.EffectDef) -> String:
 				text += ", %d%% below half health" % entry.wounded_power
 			if entry.drain > 0:
 				text += ", drains %d%%" % entry.drain
+			text += versus(entry.versus)
 			return text
 		"heal":
 			if entry.power == 0:
@@ -88,6 +89,9 @@ static func item(entry: Defs.ItemDef) -> String:
 	if entry.attack != null:
 		var kind: String = entry.attack.effects[0].school
 		facts.append("%s %s, range %s" % [kind.capitalize(), entry.type, span(entry.attack.min_range, entry.attack.max_range)])
+		var against := versus(entry.attack.effects[0].versus)
+		if against != "":
+			facts.append(against.trim_prefix(", "))
 		for part in entry.attack.effects.slice(1):
 			facts.append("inflicts " + part.status.name.to_lower())
 	elif entry.type != "":
@@ -100,6 +104,26 @@ static func item(entry: Defs.ItemDef) -> String:
 		return entry.description
 	return "%s. %s" % [", ".join(facts), entry.description]
 
+
+
+## ", 150% against mounted" for a damage effect's special targets, or "".
+static func versus(against: Dictionary) -> String:
+	var parts: Array[String] = []
+	for move_type: String in against:
+		parts.append("%d%% against %s" % [against[move_type], move_type])
+	return "" if parts.is_empty() else ", " + ", ".join(parts)
+
+
+## How a unit gets about: "Mounted on a warhorse (+2 Move)", "Flying" or "".
+static func movement(unit: Unit) -> String:
+	var ride := unit.mount()
+	if ride != null:
+		return "Riding a %s (%s)" % [ride.name.to_lower(), modifiers(ride.modifiers)]
+	if unit.is_flying():
+		return "Flying: any ground costs 1, no cover"
+	if unit.can_ride():
+		return "On foot"
+	return ""
 
 ## What wearing `candidate` would change for this character.
 static func equip_difference(character: Character, candidate: Defs.ItemDef) -> String:
@@ -217,6 +241,9 @@ static func promotion(character: Character, into: Defs.ClassDef) -> Array[String
 		var skill: Defs.ActionDef = entry["skill"]
 		var when := "" if entry["level"] <= character.level else " at level %d" % entry["level"]
 		lines.append("Learns %s%s: %s" % [skill.name, when, skill.description])
+	if into.mount != null:
+		var ride := into.mount
+		lines.append("Rides a %s: %s, and may dismount in battle." % [ride.name.to_lower(), modifiers(ride.modifiers)])
 	var gear := "Weapons: %s. Armour: %s." % [", ".join(into.weapons), ", ".join(into.armour)]
 	var kit: Array[String] = []
 	for slot: String in into.equipment:

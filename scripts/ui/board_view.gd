@@ -205,6 +205,15 @@ func _draw_unit(unit: Unit) -> void:
 		draw_circle(center, tile * 0.4, Color.WHITE)
 	if unit.is_leader:
 		draw_circle(center, tile * 0.37, UiKit.ACCENT)
+	# Wings for flyers, a saddle-cloth for riders.
+	if unit.is_flying():
+		for side: float in [-1.0, 1.0]:
+			draw_colored_polygon(PackedVector2Array([
+				center + Vector2(side * tile * 0.25, -tile * 0.05), center + Vector2(side * tile * 0.48, -tile * 0.3),
+				center + Vector2(side * tile * 0.42, tile * 0.08),
+			]), color.lightened(0.35))
+	elif unit.mounted:
+		draw_rect(Rect2(center + Vector2(-tile * 0.42, tile * 0.08), Vector2(tile * 0.84, tile * 0.16)), color.darkened(0.3))
 	draw_circle(center, tile * 0.32, color)
 	_text(unit.cell, unit.character.class_def.glyph, 0.57, int(tile * 0.26), Color.WHITE)
 	var bar := Rect2(rect.position + Vector2(tile * 0.12, tile * 0.85), Vector2(tile * 0.76, maxf(tile * 0.09, 4.0)))

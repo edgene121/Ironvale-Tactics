@@ -112,11 +112,12 @@
 	},
 	"paladin": {
 		"name": "Paladin", "glyph": "Pa", "advances_from": "knight",
-		"description": "A knight sworn to the light, whose blade burns the wicked.",
+		"description": "A knight sworn to the light, riding to war on a destrier.",
 		"bonus": {"hp": 4, "magic": 3, "resistance": 3},
 		"growth": {"hp": 250, "sp": 70, "attack": 80, "magic": 60, "defense": 50, "resistance": 50},
-		"weapons": ["sword"], "armour": ["heavy", "light"],
+		"weapons": ["sword", "lance"], "armour": ["heavy", "light"],
 		"equipment": {"weapon": "blessed_blade"},
+		"mount": {"name": "Destrier", "move_type": "mounted", "modifiers": {"movement": 2, "attack": 1}},
 		"priority": 95, "caution": 30,
 		"skills": {"holy_strike": 6}
 	},
@@ -278,5 +279,27 @@
 		"equipment": {"weapon": "grave_touch"},
 		"priority": 170, "caution": 10,
 		"skills": {"soul_storm": 1, "blood_bolt": 1}
+	},
+	"lancer": {
+		"name": "Lancer", "glyph": "Ln",
+		"description": "A cult rider. Fast in the open, slow in the woods, and gets down to cross a marsh.",
+		"base": {"hp": 18, "sp": 6, "attack": 7, "magic": 0, "defense": 4, "resistance": 1, "movement": 4},
+		"growth": {"hp": 200, "sp": 40, "attack": 100, "defense": 60, "resistance": 20},
+		"weapons": ["lance"], "armour": ["heavy"],
+		"equipment": {"weapon": "lance"},
+		"mount": {"name": "Warhorse", "move_type": "mounted", "modifiers": {"movement": 2, "attack": 1}},
+		"priority": 100, "caution": 30,
+		"skills": {"charge": 2}
+	},
+	"harpy": {
+		"name": "Harpy", "glyph": "Hp",
+		"description": "Flies over water and walls alike; arrows bring it down.",
+		"move_type": "flying",
+		"base": {"hp": 13, "sp": 6, "attack": 6, "magic": 0, "defense": 1, "resistance": 2, "movement": 5},
+		"growth": {"hp": 160, "sp": 40, "attack": 90, "defense": 30, "resistance": 30},
+		"weapons": ["talon"], "armour": [],
+		"equipment": {"weapon": "talons"},
+		"priority": 85, "caution": 40,
+		"skills": {"rending_dive": 2}
 	}
 }

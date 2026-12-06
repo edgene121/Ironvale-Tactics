@@ -138,7 +138,7 @@ static func _push_value(battle: Battle, outcome: Actions.Outcome) -> float:
 	if not outcome.pushed:
 		return 0.0
 	var unit := outcome.unit
-	var lost_cover := battle.grid.defense_at(unit.cell) - battle.grid.defense_at(outcome.cell)
+	var lost_cover := battle.cover(unit, unit.cell) - battle.cover(unit, outcome.cell)
 	var lost_support := battle.support_rank(unit, unit.cell) - battle.support_rank(unit, outcome.cell)
 	return 1.0 + lost_cover * PUSH_WEIGHT + lost_support * BOND_BREAK_WEIGHT
 

@@ -173,12 +173,14 @@ static func damage_of(
 	var power := effect.power
 	if effect.wounded_power > 0 and target.hp * 2 < target.max_hp:
 		power = effect.wounded_power
+	@warning_ignore("integer_division")
+	power = power * effect.versus.get(target.move_type, 100) / 100
 	var physical := effect.school == "physical"
 	var strength := actor.attack if physical else actor.magic
 	var protection := target.resistance
 	var strength_bonus := 0
 	if physical:
-		protection = target.defense + battle.grid.defense_at(outcome.cell)
+		protection = target.defense + battle.cover(target, outcome.cell)
 	var height := battle.grid.height_at(origin) - battle.grid.height_at(outcome.cell)
 	strength_bonus += maxi(height, 0) * HEIGHT_DAMAGE
 	if physical and Grid.distance(origin, outcome.cell) > 1:

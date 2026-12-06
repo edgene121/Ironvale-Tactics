@@ -4,7 +4,11 @@ extends RefCounted
 const Reader := preload("res://scripts/data/data_reader.gd")
 
 const STATS: Array[String] = ["hp", "sp", "attack", "magic", "defense", "resistance", "movement"]
-const MOVE_TYPES: Array[String] = ["foot", "beast"]
+## Ways of moving that terrain sets a cost for.
+const MOVE_TYPES: Array[String] = ["foot", "beast", "mounted"]
+## Flyers pay one point for any cell and take no cover from the ground.
+const FLYING := "flying"
+const UNIT_MOVE_TYPES: Array[String] = ["foot", "beast", "mounted", FLYING]
 const SCHOOLS: Array[String] = ["physical", "magical"]
 const TARGETS: Array[String] = ["enemy", "ally", "self", "cell"]
 const AFFECTS: Array[String] = ["enemies", "allies", "all"]
@@ -59,6 +63,10 @@ class TerrainDef:
 		if (durability > 0) != (breaks_into != ""):
 			reader.error("a structure needs both 'durability' and 'breaks_into'")
 		reader.finish()
+
+	## Cost of entering for `move_type`, or 0 when it cannot.
+	func cost_for(move_type: String) -> int:
+		return 1 if move_type == FLYING else costs.get(move_type, 0)
 
 
 ## Weather over a whole battle.
@@ -148,6 +156,9 @@ class EffectDef:
 	var summoned: ClassDef
 	## Most summoned units one summoner may have on the field at once.
 	var limit := 0
+	## Move type -> percentage of the usual power against targets that move that
+	## way, as for lances against riders and arrows against flyers.
+	var versus := {}
 
 	func _init(reader: Reader, statuses: Dictionary) -> void:
 		kind = reader.choice("type", EFFECTS)
@@ -158,6 +169,7 @@ class EffectDef:
 				wounded_power = reader.integer("wounded_power", 0)
 				bonus = reader.integer("bonus", 0)
 				drain = reader.integer("drain", 0)
+				versus = reader.int_map("versus", UNIT_MOVE_TYPES, {})
 				if drain < 0:
 					reader.error("'drain' cannot be negative")
 			"heal":
@@ -276,7 +288,10 @@ class ItemDef:
 		var reach := reader.cell("range")
 		if reach.x < 1 or reach.y < reach.x:
 			reader.error("a weapon's range must be [min, max] with 1 <= min <= max")
-		var effects := [{"type": "damage", "school": reader.choice("school", SCHOOLS), "power": 100}]
+		var effects := [{
+			"type": "damage", "school": reader.choice("school", SCHOOLS), "power": 100,
+			"versus": reader.int_map("versus", UNIT_MOVE_TYPES, {}),
+		}]
 		var on_hit := reader.choice("on_hit", [""] + statuses.keys(), "")
 		if on_hit != "":
 			effects.append({"type": "status", "status": on_hit})
@@ -285,6 +300,22 @@ class ItemDef:
 		var action := ActionDef.new("attack", Reader.new(source, "attack", unused), statuses)
 		action.kind = "attack"
 		return action
+
+
+## A horse or other beast a class rides. A unit starts the battle mounted and
+## may get down, and back up, at the cost of its action.
+class MountDef:
+	var name: String
+	var move_type: String
+	## Stat changes while mounted.
+	var modifiers := {}
+
+	func _init(reader: Reader) -> void:
+		name = reader.text("name")
+		move_type = reader.choice("move_type", UNIT_MOVE_TYPES)
+		modifiers = reader.int_map("modifiers", MODIFIABLE, {})
+		reader.finish()
+
 
 
 class ClassDef:
@@ -316,13 +347,17 @@ class ClassDef:
 	var bonus := {}
 	## Advanced classes a character of this class may become.
 	var promotions: Array[ClassDef] = []
+	## The animal a unit of this class rides into battle, or null.
+	var mount: MountDef
 
 	func _init(class_id: String, reader: Reader, skills: Dictionary, items: Dictionary) -> void:
 		id = class_id
 		name = reader.text("name")
 		glyph = reader.text("glyph")
 		description = reader.text("description")
-		move_type = reader.choice("move_type", MOVE_TYPES, "foot")
+		move_type = reader.choice("move_type", UNIT_MOVE_TYPES, "foot")
+		if reader.has("mount"):
+			mount = MountDef.new(reader.child("mount") as Reader)
 		advances_from = reader.text("advances_from", "")
 		if advances_from == "":
 			base = reader.int_map("base", STATS)
@@ -367,6 +402,10 @@ class ClassDef:
 			result[slot] = item
 		reader.finish()
 		return result
+
+	## How a unit of this class moves when it takes the field.
+	func starting_move_type() -> String:
+		return mount.move_type if mount != null else move_type
 
 	## The class a character of this class started out as.
 	func root() -> ClassDef:

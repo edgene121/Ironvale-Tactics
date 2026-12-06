@@ -32,6 +32,8 @@ class Plan:
 	var action: Defs.ActionDef
 	var target: Vector2i
 	var score: float
+	## The plan is to get down from the mount, or back up.
+	var switch_mount := false
 
 	func _init(who: Unit, to: Vector2i, value := 0.0, what: Defs.ActionDef = null, at := Vector2i.ZERO) -> void:
 		unit = who
@@ -79,6 +81,8 @@ static func execute(battle: Battle, plan: Plan) -> void:
 		battle.move(plan.unit, plan.destination)
 	if plan.action != null:
 		battle.use(plan.unit, plan.action, plan.target)
+	if plan.switch_mount:
+		battle.switch_mount(plan.unit)
 	if not plan.unit.has_acted:
 		battle.wait(plan.unit)
 
@@ -128,7 +132,7 @@ static func _best_action(battle: Battle, unit: Unit, threat: ThreatMap) -> Plan:
 ## How comfortable a cell is to end the turn on.
 static func _position_score(battle: Battle, unit: Unit, cell: Vector2i, threat: ThreatMap) -> float:
 	var healing := mini(battle.grid.healing_at(cell), unit.max_hp - unit.hp)
-	var score := battle.grid.defense_at(cell) * COVER_WEIGHT + healing
+	var score := battle.cover(unit, cell) * COVER_WEIGHT + healing
 	score += battle.support_rank(unit, cell) * SUPPORT_WEIGHT
 	if battle.field.is_burning(cell):
 		score -= Field.FIRE_DAMAGE * FIRE_AVERSION
@@ -151,6 +155,9 @@ static func _reposition(battle: Battle, unit: Unit, threat: ThreatMap) -> Plan:
 	if goals.is_empty():
 		# Nobody in sight: march on the sounds of battle.
 		goals = _firing_positions(battle, unit, false)
+	var remount := _mount_plan(battle, unit, goals)
+	if remount != null:
+		return remount
 	var field := battle.grid.distance_field(goals, unit.move_type, battle.blocked_for(unit))
 	if not field.has(unit.cell):
 		# The way is sealed by opponents, so head for the blockade.
@@ -168,6 +175,27 @@ static func _reposition(battle: Battle, unit: Unit, threat: ThreatMap) -> Plan:
 			best = Plan.new(unit, cell, score)
 	return best
 
+
+
+## Getting down, or back up, when the goals are closer that way counting the
+## turn it takes; a rider facing marsh or thick woods dismounts. Null otherwise.
+static func _mount_plan(battle: Battle, unit: Unit, goals: Dictionary) -> Plan:
+	if unit.has_moved or not battle.can_switch_mount(unit):
+		return null
+	var ride := unit.character.class_def.mount
+	var other := unit.character.class_def.move_type if unit.mounted else ride.move_type
+	var change: int = ride.modifiers.get("movement", 0) * (-1 if unit.mounted else 1)
+	var now := battle.grid.distance_field(goals, unit.move_type)
+	var then := battle.grid.distance_field(goals, other)
+	if not then.has(unit.cell):
+		return null
+	var turns_now: float = now.get(unit.cell, INF) / maxi(battle.movement_of(unit), 1)
+	var turns_then: float = then[unit.cell] / maxi(battle.movement_of(unit) + change, 1) + 1.0
+	if turns_then >= turns_now:
+		return null
+	var plan := Plan.new(unit, unit.cell)
+	plan.switch_mount = true
+	return plan
 
 ## Cells from which `unit` could basic-attack an opponent, each with a handicap
 ## that makes frail and important opponents more attractive to walk towards.

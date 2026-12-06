@@ -20,7 +20,7 @@
 		{"class": "crossbowman", "level": 5, "at": [12, 6], "behavior": "guard"},
 		{"class": "dark_knight", "level": 5, "at": [10, 4]},
 		{"class": "raider", "level": 6, "at": [9, 3]},
-		{"class": "raider", "level": 6, "at": [9, 7]}
+		{"class": "lancer", "level": 6, "at": [9, 7]}
 	],
 	"objective": {"type": "rout"},
 	"reward": {"gold": 260, "items": {"great_potion": 1}}

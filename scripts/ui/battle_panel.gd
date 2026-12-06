@@ -62,6 +62,9 @@ func show_unit(unit: Unit, support := "") -> void:
 	lines.append("Move %d    %s (range %s)" % [
 		unit.movement, unit.character.weapon().name, Describe.span(unit.min_range, unit.max_range),
 	])
+	var riding := Describe.movement(unit)
+	if riding != "":
+		lines.append(riding)
 	if support != "":
 		lines.append(support)
 	for condition in unit.conditions:

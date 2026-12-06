@@ -198,5 +198,15 @@
 		"name": "Soul Storm", "description": "Tears life from every foe nearby.",
 		"cost": 7, "target": "self", "radius": 2, "affects": "enemies",
 		"effects": [{"type": "damage", "school": "magical", "power": 90, "drain": 30}]
+	},
+	"charge": {
+		"name": "Charge", "description": "A galloping blow that drives the target back. Deadly against riders.",
+		"cost": 4, "target": "enemy", "range": [1, 1],
+		"effects": [{"type": "damage", "school": "physical", "power": 130, "versus": {"mounted": 150}}, {"type": "push", "distance": 1}]
+	},
+	"rending_dive": {
+		"name": "Rending Dive", "description": "Drops on the prey from above and tears at its armour.",
+		"cost": 3, "target": "enemy", "range": [1, 1],
+		"effects": [{"type": "damage", "school": "physical", "power": 120}, {"type": "status", "status": "weakened"}]
 	}
 }

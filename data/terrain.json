@@ -1,12 +1,12 @@
 {
-	".": {"name": "Plain", "color": "5b8c4a", "cost": {"foot": 1, "beast": 1}},
-	"f": {"name": "Forest", "pattern": "trees", "color": "2f5d34", "cost": {"foot": 2, "beast": 1}, "defense": 2},
-	"h": {"name": "Hill", "pattern": "mound", "color": "8a7a4f", "cost": {"foot": 2, "beast": 2}, "defense": 1, "height": 1},
+	".": {"name": "Plain", "color": "5b8c4a", "cost": {"foot": 1, "beast": 1, "mounted": 1}},
+	"f": {"name": "Forest", "pattern": "trees", "color": "2f5d34", "cost": {"foot": 2, "beast": 1, "mounted": 3}, "defense": 2},
+	"h": {"name": "Hill", "pattern": "mound", "color": "8a7a4f", "cost": {"foot": 2, "beast": 2, "mounted": 3}, "defense": 1, "height": 1},
 	"#": {"name": "Wall", "pattern": "bricks", "color": "55555f"},
 	"~": {"name": "Marsh", "pattern": "reeds", "color": "4e6b66", "cost": {"foot": 3, "beast": 3}, "defense": -1},
 	"w": {"name": "Deep water", "pattern": "waves", "color": "2c4f7c"},
-	"+": {"name": "Shrine", "pattern": "cross", "color": "a99bc4", "cost": {"foot": 1, "beast": 1}, "defense": 1, "heal": 4},
-	"g": {"name": "Long grass", "pattern": "grass", "color": "7a9a45", "cost": {"foot": 1, "beast": 1}, "burns_into": "."},
+	"+": {"name": "Shrine", "pattern": "cross", "color": "a99bc4", "cost": {"foot": 1, "beast": 1, "mounted": 1}, "defense": 1, "heal": 4},
+	"g": {"name": "Long grass", "pattern": "grass", "color": "7a9a45", "cost": {"foot": 1, "beast": 1, "mounted": 1}, "burns_into": "."},
 	"p": {"name": "Palisade", "pattern": "stakes", "color": "7a5a3a", "durability": 18, "breaks_into": "r", "burns_into": "r"},
-	"r": {"name": "Rubble", "pattern": "stones", "color": "77706a", "cost": {"foot": 2, "beast": 2}, "defense": 1}
+	"r": {"name": "Rubble", "pattern": "stones", "color": "77706a", "cost": {"foot": 2, "beast": 2, "mounted": 3}, "defense": 1}
 }

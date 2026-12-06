@@ -51,6 +51,8 @@ var is_leader := false
 var phases: Array[Phase] = []
 ## The unit that called this one up, if it was summoned.
 var summoner: RefCounted
+## Riding the class's mount. Only a class with a mount can be mounted.
+var mounted := false
 
 var name: String:
 	get:
@@ -78,7 +80,8 @@ var movement: int:
 		return stat("movement")
 var move_type: String:
 	get:
-		return character.class_def.move_type
+		var ride := mount()
+		return ride.move_type if ride != null else character.class_def.move_type
 var min_range: int:
 	get:
 		return attack_action().min_range
@@ -91,6 +94,7 @@ func _init(who: Character, unit_team: Team, start: Vector2i) -> void:
 	character = who
 	team = unit_team
 	cell = start
+	mounted = who.class_def.mount != null
 	hp = max_hp
 	sp = max_sp
 
@@ -98,10 +102,26 @@ func _init(who: Character, unit_team: Team, start: Vector2i) -> void:
 ## A stat after every active condition.
 func stat(stat_name: String) -> int:
 	var value := character.stat(stat_name)
+	var ride := mount()
+	if ride != null:
+		value += ride.modifiers.get(stat_name, 0)
 	for condition in conditions:
 		value += condition.status.modifiers.get(stat_name, 0)
 	return maxi(value, 0)
 
+
+
+## The mount the unit is riding, or null when on foot.
+func mount() -> Defs.MountDef:
+	return character.class_def.mount if mounted else null
+
+
+func can_ride() -> bool:
+	return character.class_def.mount != null
+
+
+func is_flying() -> bool:
+	return move_type == Defs.FLYING
 
 func is_alive() -> bool:
 	return hp > 0
@@ -111,6 +131,7 @@ func is_alive() -> bool:
 func become(form: Character) -> void:
 	character = form
 	conditions.clear()
+	mounted = form.class_def.mount != null
 	hp = max_hp
 	sp = max_sp
 

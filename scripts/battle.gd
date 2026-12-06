@@ -256,6 +256,36 @@ func wait(unit: Unit) -> void:
 		unit.has_acted = true
 
 
+## Whether `unit` may get down from its mount, or back up, where it stands.
+## A rider cannot mount where its beast could not stand.
+func can_switch_mount(unit: Unit) -> bool:
+	if not _can_command(unit) or not unit.can_ride() or unit.is_prevented("act"):
+		return false
+	var class_def := unit.character.class_def
+	var after := class_def.move_type if unit.mounted else class_def.mount.move_type
+	return grid.is_passable(unit.cell, after)
+
+
+## Gets down from the mount or back onto it. Costs the unit's action.
+func switch_mount(unit: Unit) -> bool:
+	if not can_switch_mount(unit):
+		return false
+	var ride := unit.character.class_def.mount
+	unit.mounted = not unit.mounted
+	unit.has_acted = true
+	if unit.mounted:
+		message.emit("%s mounts the %s" % [unit.name, ride.name.to_lower()])
+	else:
+		message.emit("%s gets down from the %s" % [unit.name, ride.name.to_lower()])
+	unit_affected.emit(unit.cell, "status", "Mounted" if unit.mounted else "On foot")
+	return true
+
+
+## Defense the ground gives `unit` on `cell`. Flyers take none.
+func cover(unit: Unit, cell: Vector2i) -> int:
+	return 0 if unit.is_flying() else grid.defense_at(cell)
+
+
 func end_turn() -> void:
 	if is_over():
 		return
@@ -314,7 +344,7 @@ func _free_cell_near(cell: Vector2i, move_type: String) -> Vector2i:
 func _begin_turn(unit: Unit) -> void:
 	unit.reset_turn()
 	unit.restore_sp(SP_PER_TURN)
-	if field.is_burning(unit.cell):
+	if field.is_burning(unit.cell) and not unit.is_flying():
 		unit.take_damage(Field.FIRE_DAMAGE)
 		unit_affected.emit(unit.cell, "damage", "-%d" % Field.FIRE_DAMAGE)
 		message.emit("%s is caught in the flames" % unit.name)

@@ -20,7 +20,8 @@
 		{"class": "skeleton", "level": 6, "at": [9, 5]},
 		{"class": "cultist", "level": 6, "at": [13, 2], "behavior": "guard"},
 		{"class": "crossbowman", "level": 6, "at": [13, 7]},
-		{"class": "dark_knight", "level": 7, "at": [12, 4]}
+		{"class": "dark_knight", "level": 7, "at": [12, 4]},
+		{"class": "harpy", "level": 6, "at": [14, 9]}
 	],
 	"objective": {"type": "defeat_leader"},
 	"reward": {"gold": 320, "items": {"remedy": 2}}
