@@ -5,6 +5,7 @@ const Character := preload("res://scripts/character.gd")
 const Defs := preload("res://scripts/data/defs.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
 const Reader := preload("res://scripts/data/data_reader.gd")
+const RouteDef := preload("res://scripts/data/route_def.gd")
 const BondRules := preload("res://scripts/data/bond_rules.gd")
 const SkirmishRules := preload("res://scripts/data/skirmish_rules.gd")
 
@@ -27,6 +28,9 @@ var starting_gold := 0
 var starting_items := {}
 ## Item -> missions that must be won before the shop stocks it.
 var shop := {}
+## The campaign's steps and acts.
+var route := RouteDef.new()
+## Every mission on the route, in order, the options of a choice side by side.
 var mission_order: Array[String] = []
 var errors: Array[String] = []
 
@@ -38,9 +42,9 @@ func load_directory(directory := DIRECTORY) -> bool:
 	var campaign: Variant = read_json(directory.path_join("campaign.json"), errors)
 	tables["campaign"] = campaign
 	var maps := {}
-	if campaign is Dictionary and campaign.get("missions") is Array:
-		for id: Variant in campaign["missions"]:
-			maps[str(id)] = read_json(directory.path_join("missions/%s.json" % id), errors)
+	if campaign is Dictionary:
+		for id in RouteDef.mission_ids(campaign.get("missions")):
+			maps[id] = read_json(directory.path_join("missions/%s.json" % id), errors)
 	tables["missions"] = maps
 	return load_tables(tables)
 
@@ -53,6 +57,7 @@ func load_tables(tables: Dictionary) -> bool:
 	_parse(tables, "items", items, Defs.ItemDef.new.bind(statuses))
 	_parse(tables, "classes", classes, Defs.ClassDef.new.bind(skills, items))
 	_link_promotions()
+	_link_summons()
 	if tables.has("bonds"):
 		bond_rules = BondRules.new(Reader.new(tables["bonds"], "bonds", errors), classes)
 	if tables.has("skirmish"):
@@ -85,25 +90,26 @@ func _read_campaign(reader: Reader) -> void:
 		if items[id].price <= 0:
 			reader.error("'%s' has no price, so the shop cannot sell it" % id)
 		shop[items[id]] = stock[id]
-	for id in reader.strings("missions"):
-		if missions.has(id):
-			mission_order.append(id)
-		else:
-			reader.error("unknown mission '%s'" % id)
+	route.read(reader, missions)
+	for mission in route.all_missions():
+		mission_order.append(mission.id)
 	reader.finish()
 	if errors.is_empty():
 		_check_company(reader)
 
 
-## Names identify heroes, and every mission needs room for the whole company.
+## Names identify heroes, and every mission needs room for the whole company,
+## supposing it took on the recruits of every earlier option of every choice.
 func _check_company(reader: Reader) -> void:
 	var names := {}
 	var company := starting_party.duplicate()
-	for id in mission_order:
-		var mission: MissionDef = missions[id]
-		if mission.deployment.size() < company.size():
-			reader.error("mission '%s' has no room for %d heroes" % [id, company.size()])
-		company.append_array(mission.recruits)
+	for step in route.steps:
+		var joining: Array[Character] = []
+		for mission in step.options:
+			if mission.deployment.size() < company.size():
+				reader.error("mission '%s' has no room for %d heroes" % [mission.id, company.size()])
+			joining.append_array(mission.recruits)
+		company.append_array(joining)
 	for member: Character in company:
 		if names.has(member.name):
 			reader.error("two heroes are called '%s'" % member.name)
@@ -111,6 +117,22 @@ func _check_company(reader: Reader) -> void:
 		var voice := member.class_def.root().id
 		if bond_rules != null and not bond_rules.talks.has(voice):
 			reader.error("bonds have no talks for a %s like %s" % [voice, member.name])
+
+
+## Points each summoning at the class it calls up.
+func _link_summons() -> void:
+	var actions: Array[Defs.ActionDef] = []
+	actions.assign(skills.values())
+	for item: Defs.ItemDef in items.values():
+		if item.use != null:
+			actions.append(item.use)
+	for action in actions:
+		var effect := action.summon_effect()
+		if effect == null:
+			continue
+		effect.summoned = classes.get(effect.summon_id)
+		if effect.summoned == null:
+			errors.append("%s: cannot summon unknown class '%s'" % [action.id, effect.summon_id])
 
 
 ## Connects each advanced class to the class it is promoted from. A promotion

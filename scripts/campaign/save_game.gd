@@ -113,6 +113,7 @@ static func encode(campaign: Campaign, battle: Battle = null) -> Dictionary:
 		"saved_at": int(Time.get_unix_time_from_system() * 1000.0),
 		"campaign": {
 			"progress": campaign.progress,
+			"route": campaign.taken,
 			"gold": campaign.gold,
 			"inventory": _encode_inventory(campaign.inventory),
 			"roster": roster,
@@ -122,7 +123,7 @@ static func encode(campaign: Campaign, battle: Battle = null) -> Dictionary:
 	if battle != null:
 		var units: Array = []
 		for unit in battle.units:
-			units.append(_encode_unit(unit))
+			units.append(_encode_unit(unit, battle.units))
 		result["battle"] = {
 			"mission": battle.mission_id,
 			"turn": battle.turn,
@@ -170,6 +171,28 @@ static func _encode_character(character: Character) -> Dictionary:
 	return result
 
 
+## The missions taken at each step. Saves from before the route had choices
+## have none, and every step they passed had only one mission.
+func _decode_route(reader: Reader, progress: int) -> Array[String]:
+	var steps := data.route.steps
+	var taken: Array[String] = []
+	if not reader.has("route"):
+		for i in progress:
+			if steps[i].is_choice():
+				reader.error("the route through step %d is missing" % (i + 1))
+				break
+			taken.append(steps[i].options[0].id)
+		return taken
+	taken = reader.strings("route")
+	if taken.size() < progress or taken.size() > mini(progress + 1, steps.size()):
+		reader.error("the route does not match the progress")
+		return [] as Array[String]
+	for i in taken.size():
+		if not steps[i].has(taken[i]):
+			reader.error("'%s' is not a mission of step %d" % [taken[i], i + 1])
+	return taken
+
+
 static func _encode_bonds(bonds: Bonds) -> Array:
 	var result: Array = []
 	for pair in bonds.pairs():
@@ -206,7 +229,8 @@ static func _encode_inventory(inventory: Inventory) -> Dictionary:
 	return result
 
 
-static func _encode_unit(unit: Unit) -> Dictionary:
+## `everyone` is the battle's units, which summoned units point into.
+static func _encode_unit(unit: Unit, everyone: Array[Unit]) -> Dictionary:
 	var conditions: Array = []
 	for condition in unit.conditions:
 		conditions.append({"status": condition.status.id, "turns": condition.turns, "fresh": condition.fresh})
@@ -224,12 +248,20 @@ static func _encode_unit(unit: Unit) -> Dictionary:
 	}
 	if unit.has_moved:
 		result["moved_from"] = [unit.move_origin.x, unit.move_origin.y]
+	if not unit.phases.is_empty():
+		var forms: Array = []
+		for phase in unit.phases:
+			forms.append({"character": _encode_character(phase.character), "announce": phase.announcement})
+		result["phases"] = forms
+	if unit.summoner != null:
+		result["summoner"] = everyone.find(unit.summoner)
 	return result
 
 
 func _decode_campaign(reader: Reader) -> Campaign:
 	var campaign := Campaign.new(data)
-	campaign.progress = _bounded(reader, "progress", 0, data.mission_order.size())
+	campaign.progress = _bounded(reader, "progress", 0, data.route.steps.size())
+	campaign.taken = _decode_route(reader, campaign.progress)
 	campaign.gold = _bounded(reader, "gold", 0, 1_000_000_000)
 	campaign.inventory = Inventory.new(MissionDef.read_stock(reader, "inventory", data.items))
 	campaign.roster.clear()
@@ -269,7 +301,7 @@ func _decode_battle(reader: Reader, campaign: Campaign) -> Battle:
 	if mission == null or reader.text("mission") != mission.id:
 		reader.error("the battle does not match the campaign's progress")
 		return null
-	var battle := Campaign.build_battle(data, mission, [] as Array[Character])
+	var battle := Campaign.build_battle(data, mission, [] as Array[Character], campaign.flags())
 	battle.units.clear()
 	battle.turn = _bounded(reader, "turn", 1, 1_000_000)
 	battle.waves.assign(battle.waves.filter(
@@ -278,13 +310,20 @@ func _decode_battle(reader: Reader, campaign: Campaign) -> Battle:
 	battle.inventory = Inventory.new(MissionDef.read_stock(reader, "inventory", data.items))
 	battle.bonds = _decode_bonds(reader, campaign.roster)
 	var heroes: Array[String] = []
+	var summoners := {}
 	for entry: Reader in reader.children("units"):
-		var unit := _decode_unit(entry, battle)
+		var unit := _decode_unit(entry, battle, summoners)
 		if unit == null:
 			continue
 		battle.units.append(unit)
 		if unit.team == Unit.Team.PLAYER:
 			heroes.append(unit.name)
+	for unit: Unit in summoners:
+		var index: int = summoners[unit]
+		if index < 0 or index >= battle.units.size() or battle.units[index] == unit:
+			reader.error("%s was summoned by nobody in the battle" % unit.name)
+		else:
+			unit.summoner = battle.units[index]
 	# Rewards are handed back to the company by position.
 	var expected: Array[String] = []
 	for i in mini(campaign.roster.size(), mission.deployment.size()):
@@ -296,7 +335,9 @@ func _decode_battle(reader: Reader, campaign: Campaign) -> Battle:
 
 
 ## Null when the entry is broken. Reads in the order units were saved.
-func _decode_unit(reader: Reader, battle: Battle) -> Unit:
+## Units that were summoned are entered in `summoners` with the index of
+## their summoner, to be linked once every unit is read.
+func _decode_unit(reader: Reader, battle: Battle, summoners: Dictionary) -> Unit:
 	var errors_before := reader.error_count()
 	var identity := reader.child("character") as Reader
 	var character := _decode_character(identity)
@@ -321,6 +362,15 @@ func _decode_unit(reader: Reader, battle: Battle) -> Unit:
 	if reader.has("moved_from"):
 		unit.has_moved = true
 		unit.move_origin = reader.cell("moved_from")
+	for entry: Reader in reader.children("phases", []):
+		var form := entry.child("character") as Reader
+		var later := _decode_character(form)
+		form.finish()
+		if later != null:
+			unit.phases.append(Unit.Phase.new(later, entry.text("announce")))
+		entry.finish()
+	if reader.has("summoner"):
+		summoners[unit] = reader.integer("summoner")
 	reader.finish()
 	if not battle.grid.is_passable(unit.cell, unit.move_type):
 		reader.error("%s stands where nobody can" % unit.name)

@@ -21,6 +21,17 @@ class Condition:
 		fresh = applied_on_own_turn
 
 
+## A later form a unit takes when it is struck down, as a boss does.
+class Phase:
+	var character: Character
+	## Announced when the unit rises in this form.
+	var announcement: String
+
+	func _init(form: Character, words: String) -> void:
+		character = form
+		announcement = words
+
+
 var character: Character
 var team: Team
 var cell: Vector2i
@@ -36,6 +47,10 @@ var behavior := "aggressive"
 ## Set once a guard has noticed the enemy.
 var alerted := false
 var is_leader := false
+## Forms still to come, in order. The unit is only gone when none are left.
+var phases: Array[Phase] = []
+## The unit that called this one up, if it was summoned.
+var summoner: RefCounted
 
 var name: String:
 	get:
@@ -90,6 +105,14 @@ func stat(stat_name: String) -> int:
 
 func is_alive() -> bool:
 	return hp > 0
+
+
+## Takes on the next form: new stats and skills, full health, no conditions.
+func become(form: Character) -> void:
+	character = form
+	conditions.clear()
+	hp = max_hp
+	sp = max_sp
 
 
 func skills() -> Array[Defs.ActionDef]:

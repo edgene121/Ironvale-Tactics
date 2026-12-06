@@ -25,6 +25,8 @@ class Outcome:
 	var cell: Vector2i
 	var pushed := false
 	var kills := false
+	## Health the actor takes from this unit by draining it.
+	var drained := 0
 
 	func _init(target: Unit, position: Vector2i) -> void:
 		unit = target
@@ -48,6 +50,10 @@ static func can_target(
 	var gap := Grid.distance(origin, target)
 	if gap < reach.x or gap > reach.y:
 		return false
+	var summon := action.summon_effect()
+	if summon != null:
+		var free := _occupant(battle, actor, origin, target) == null
+		return free and summon.summoned != null and battle.grid.is_passable(target, summon.summoned.move_type)
 	match action.target:
 		"enemy":
 			var foe := _occupant(battle, actor, origin, target)
@@ -125,7 +131,10 @@ static func _resolve(
 	var unit := outcome.unit
 	match effect.kind:
 		"damage":
-			outcome.damage += damage_of(battle, actor, origin, outcome, effect)
+			var dealt := damage_of(battle, actor, origin, outcome, effect)
+			@warning_ignore("integer_division")
+			outcome.drained += mini(dealt, maxi(unit.hp - outcome.damage, 0)) * effect.drain / 100
+			outcome.damage += dealt
 			outcome.kills = outcome.damage >= unit.hp
 			if outcome.kills:
 				outcome.inflicted.clear()

@@ -28,7 +28,7 @@ func _ready() -> void:
 
 	var actions := UiKit.row()
 	var begin := UiKit.button("Begin mission", func() -> void: go("battle", campaign.create_battle()))
-	begin.disabled = campaign.is_complete()
+	begin.disabled = campaign.current_mission() == null
 	UiKit.add_all(actions, [
 		begin,
 		UiKit.button("Company and equipment", go.bind("company")),
@@ -42,41 +42,81 @@ func _ready() -> void:
 	content.add_child(actions)
 
 
+## The route, act by act. A choice already made shows the mission taken; one
+## still to come shows its options.
 func _road() -> Control:
+	var campaign := session.campaign
+	var route := session.data.route
 	var list := UiKit.column()
 	list.add_child(UiKit.label("Missions", UiKit.ACCENT))
-	for i in session.data.mission_order.size():
-		var mission: MissionDef = session.data.missions[session.data.mission_order[i]]
-		var done := i < session.campaign.progress
-		var next := i == session.campaign.progress
+	for i in route.steps.size():
+		for act in route.acts:
+			if act.start == i:
+				list.add_child(UiKit.label(act.name, UiKit.ACCENT, UiKit.SMALL_SIZE))
+		var step := route.steps[i]
+		var names := step.options.map(func(mission: MissionDef) -> String: return mission.name)
+		var title := " or ".join(PackedStringArray(names))
+		if i < campaign.taken.size():
+			title = step.option(campaign.taken[i]).name
+		var done := i < campaign.progress
+		var next := i == campaign.progress
 		var mark := "won" if done else ("next" if next else "ahead")
 		var color := UiKit.GOOD if done else (UiKit.TEXT if next else UiKit.MUTED)
-		list.add_child(UiKit.paragraph("%d. %s (%s)" % [i + 1, mission.name, mark], color))
+		list.add_child(UiKit.paragraph("%d. %s (%s)" % [i + 1, title, mark], color))
 	return list
 
 
 func _briefing() -> Control:
 	var page := UiKit.column(12)
-	var mission := session.campaign.current_mission()
-	if mission == null:
+	var campaign := session.campaign
+	var act := campaign.current_act()
+	if act != null and act.start == campaign.progress and act.intro != "" and not campaign.is_complete():
+		UiKit.add_all(page, [UiKit.heading(act.name), UiKit.paragraph(act.intro, UiKit.MUTED)])
+	if campaign.is_complete():
 		UiKit.add_all(page, [
-			UiKit.heading("Ironvale is yours again"),
-			UiKit.paragraph("Gorrak has fallen and the road is open. The campaign is complete."),
+			UiKit.heading("Ironvale is safe"),
+			UiKit.paragraph("Every road is open and every foe is beaten. The campaign is complete."),
 		])
-		return page
+	elif campaign.needs_choice():
+		_show_choice(page)
+	else:
+		_show_mission(page, campaign.current_mission())
+	return page
+
+
+func _show_choice(page: VBoxContainer) -> void:
+	var step := session.campaign.current_step()
+	page.add_child(UiKit.heading("A choice"))
+	page.add_child(UiKit.paragraph(step.prompt))
+	for mission in step.options:
+		var option := UiKit.column(4)
+		_show_mission(option, mission)
+		option.add_child(UiKit.button("Take this road", choose.bind(mission.id)))
+		page.add_child(UiKit.panel(option))
+
+
+## Settles a choice of missions. It cannot be taken back, so it is saved at once.
+func choose(mission_id: String) -> void:
+	if session.campaign.choose(mission_id):
+		session.autosave()
+		go("campaign")
+
+
+func _show_mission(page: VBoxContainer, mission: MissionDef) -> void:
 	UiKit.add_all(page, [
 		UiKit.heading(mission.name),
 		UiKit.paragraph(mission.briefing),
 		UiKit.paragraph("Objective: " + mission.objective.describe(), UiKit.ACCENT),
-		UiKit.paragraph("Enemies sighted: " + Describe.enemy_roster(mission)),
+		UiKit.paragraph("Enemies sighted: " + Describe.enemy_roster(mission, session.campaign.flags())),
 	])
 	if not mission.waves.is_empty():
 		page.add_child(UiKit.paragraph("Scouts warn that more are on the way.", UiKit.BAD))
 	var reward := "Reward: %d gold" % mission.reward_gold
 	if not mission.reward_items.is_empty():
 		reward += ", " + Describe.stock(mission.reward_items)
+	for recruit in mission.recruits:
+		reward += ", %s joins" % recruit.name
 	page.add_child(UiKit.paragraph(reward, UiKit.GOOD))
-	return page
 
 
 func _company() -> Control:

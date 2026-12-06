@@ -8,7 +8,7 @@ const MOVE_TYPES: Array[String] = ["foot", "beast"]
 const SCHOOLS: Array[String] = ["physical", "magical"]
 const TARGETS: Array[String] = ["enemy", "ally", "self", "cell"]
 const AFFECTS: Array[String] = ["enemies", "allies", "all"]
-const EFFECTS: Array[String] = ["damage", "heal", "restore_sp", "push", "status", "cleanse"]
+const EFFECTS: Array[String] = ["damage", "heal", "restore_sp", "push", "status", "cleanse", "summon"]
 ## Decorations the board knows how to draw over a terrain colour.
 const PATTERNS: Array[String] = ["", "trees", "mound", "bricks", "waves", "reeds", "cross"]
 const MODIFIABLE: Array[String] = ["attack", "magic", "defense", "resistance", "movement"]
@@ -95,6 +95,13 @@ class EffectDef:
 	var distance := 0
 	var status: StatusDef
 	var duration := 0
+	## Percentage of the damage dealt that the actor recovers as health.
+	var drain := 0
+	## The class a "summon" effect calls up, linked once classes are read.
+	var summon_id := ""
+	var summoned: ClassDef
+	## Most summoned units one summoner may have on the field at once.
+	var limit := 0
 
 	func _init(reader: Reader, statuses: Dictionary) -> void:
 		kind = reader.choice("type", EFFECTS)
@@ -104,6 +111,9 @@ class EffectDef:
 				power = reader.integer("power", 0)
 				wounded_power = reader.integer("wounded_power", 0)
 				bonus = reader.integer("bonus", 0)
+				drain = reader.integer("drain", 0)
+				if drain < 0:
+					reader.error("'drain' cannot be negative")
 			"heal":
 				power = reader.integer("power", 0)
 				bonus = reader.integer("bonus", 0)
@@ -115,6 +125,11 @@ class EffectDef:
 				var status_id := reader.choice("status", statuses.keys())
 				status = statuses.get(status_id)
 				duration = reader.integer("duration", status.duration if status else 1)
+			"summon":
+				summon_id = reader.text("class")
+				limit = reader.integer("limit", 2)
+				if limit < 1:
+					reader.error("'limit' must be at least 1")
 		reader.finish()
 
 
@@ -153,7 +168,16 @@ class ActionDef:
 			reader.error("an action needs at least one effect")
 		if radius > 0 and effects.any(func(effect: EffectDef) -> bool: return effect.kind == "push"):
 			reader.error("only single-target actions can push")
+		if summon_effect() != null and (effects.size() > 1 or target != "cell" or radius > 0):
+			reader.error("a summoning targets one cell and does nothing else")
 		reader.finish()
+
+	## The "summon" effect of a summoning, or null.
+	func summon_effect() -> EffectDef:
+		for effect in effects:
+			if effect.kind == "summon":
+				return effect
+		return null
 
 	func _read_range(reader: Reader) -> void:
 		if reader.has("range") and reader.is_text("range"):

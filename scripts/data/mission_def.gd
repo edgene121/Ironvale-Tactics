@@ -5,6 +5,7 @@ const Character := preload("res://scripts/character.gd")
 const Defs := preload("res://scripts/data/defs.gd")
 const Objective := preload("res://scripts/objective.gd")
 const Reader := preload("res://scripts/data/data_reader.gd")
+const Unit := preload("res://scripts/unit.gd")
 
 const MAX_SIZE := Vector2i(16, 12)
 const BEHAVIORS: Array[String] = ["aggressive", "guard", "hold"]
@@ -17,6 +18,14 @@ class Spawn:
 	var cell: Vector2i
 	var behavior: String
 	var is_leader: bool
+	## Later forms, for a foe that rises again when struck down.
+	var phases: Array[Unit.Phase] = []
+	## A campaign flag that must be set, or must not be, for the foe to appear.
+	var requires := ""
+	var unless := ""
+
+	func appears(flags: Dictionary) -> bool:
+		return (requires == "" or flags.has(requires)) and (unless == "" or not flags.has(unless))
 
 
 ## Enemies that arrive at the start of a player turn.
@@ -38,6 +47,8 @@ var reward_gold := 0
 ## Item -> number awarded.
 var reward_items := {}
 var recruits: Array[Character] = []
+## Campaign flags set by winning, which later missions may look at.
+var sets_flags: Array[String] = []
 
 
 func _init(
@@ -68,6 +79,7 @@ func _init(
 		recruits.append(read_character(entry, classes, items))
 		entry.finish()
 	reward.finish()
+	sets_flags = reader.strings("sets", [])
 	reader.finish()
 	_name_enemies()
 	if reader.error_count() == errors_before:
@@ -140,6 +152,12 @@ func _read_spawn(reader: Reader, classes: Dictionary, items: Dictionary) -> Spaw
 	spawn.cell = reader.cell("at")
 	spawn.behavior = reader.choice("behavior", BEHAVIORS, "aggressive")
 	spawn.is_leader = reader.boolean("leader")
+	spawn.requires = reader.text("if", "")
+	spawn.unless = reader.text("unless", "")
+	for entry: Reader in reader.children("phases", []):
+		var form := read_character(entry, classes, items, "")
+		spawn.phases.append(Unit.Phase.new(form, entry.text("announce", "")))
+		entry.finish()
 	reader.finish()
 	return spawn
 
@@ -159,6 +177,10 @@ func _name_enemies() -> void:
 		used[definition] = index + 1
 		var suffix := " " + String.chr(65 + index) if totals[definition] > 1 else ""
 		spawn.character.name = definition.name + suffix
+	for spawn in all_spawns():
+		for phase in spawn.phases:
+			if phase.character.name == "":
+				phase.character.name = spawn.character.name
 
 
 func _validate_positions(reader: Reader, terrain: Dictionary) -> void:

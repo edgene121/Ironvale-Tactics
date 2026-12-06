@@ -4,6 +4,7 @@ extends RefCounted
 
 const Actions := preload("res://scripts/actions.gd")
 const Bonds := preload("res://scripts/bonds.gd")
+const Character := preload("res://scripts/character.gd")
 const Defs := preload("res://scripts/data/defs.gd")
 const Experience := preload("res://scripts/experience.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
@@ -135,6 +136,9 @@ func why_unusable(actor: Unit, action: Defs.ActionDef) -> String:
 		return "Not enough SP"
 	if action.kind == "item" and (actor.team != Unit.Team.PLAYER or inventory.item_for(action) == null):
 		return "None left"
+	var summon := action.summon_effect()
+	if summon != null and summons_of(actor).size() >= summon.limit:
+		return "Too many summoned"
 	return ""
 
 
@@ -160,6 +164,11 @@ func use(actor: Unit, action: Defs.ActionDef, target: Vector2i) -> bool:
 	Actions.apply(self, outcomes)
 	for outcome in outcomes:
 		_report(actor, outcome)
+	_drain(actor, outcomes)
+	var summon := action.summon_effect()
+	if summon != null:
+		_summon(actor, summon, target)
+	_settle_falls()
 	if actor.team != Unit.Team.PLAYER:
 		return true
 	var lesson := Experience.award_for(actor, outcomes)
@@ -168,6 +177,15 @@ func use(actor: Unit, action: Defs.ActionDef, target: Vector2i) -> bool:
 	if lesson > 0:
 		_strengthen_bonds(actor, outcomes)
 	return true
+
+
+## Living units `summoner` has called up.
+func summons_of(summoner: Unit) -> Array[Unit]:
+	var result: Array[Unit] = []
+	for unit in units:
+		if unit.is_alive() and unit.summoner == summoner:
+			result.append(unit)
+	return result
 
 
 ## The hero beside `cell` with whom `unit` shares the strongest bond, or null.
@@ -282,6 +300,7 @@ func _begin_turn(unit: Unit) -> void:
 			message.emit("%s suffers %d from being %s" % [unit.name, -change, condition.status.name.to_lower()])
 			if not unit.is_alive():
 				message.emit("%s falls" % unit.name)
+				_settle_falls()
 	if unit.is_prevented("act"):
 		unit.has_acted = true
 
@@ -343,3 +362,43 @@ func _strengthen_bonds(actor: Unit, outcomes: Array[Actions.Outcome]) -> void:
 
 func _can_command(unit: Unit) -> bool:
 	return unit.is_alive() and unit.team == active_team and not unit.has_acted and not is_over()
+
+
+## Health drained from the targets goes to the actor.
+func _drain(actor: Unit, outcomes: Array[Actions.Outcome]) -> void:
+	var total := 0
+	for outcome in outcomes:
+		total += outcome.drained
+	total = mini(total, actor.max_hp - actor.hp)
+	if total > 0 and actor.is_alive():
+		actor.heal(total)
+		unit_affected.emit(actor.cell, "heal", "+%d" % total)
+		message.emit("%s drains %d HP" % [actor.name, total])
+
+
+## A new unit on `cell`, on the summoner's side, at the summoner's level. It
+## acts from its side's next turn.
+func _summon(actor: Unit, effect: Defs.EffectDef, cell: Vector2i) -> void:
+	var who := Character.new(effect.summoned.name, effect.summoned, actor.character.level)
+	var unit := Unit.new(who, actor.team, cell)
+	unit.summoner = actor
+	unit.has_acted = true
+	units.append(unit)
+	unit_affected.emit(cell, "status", "Summoned")
+	message.emit("%s calls up a %s" % [actor.name, effect.summoned.name.to_lower()])
+
+
+## Struck-down units with forms left rise in the next one. Summoned units
+## crumble once their summoner is gone for good.
+func _settle_falls() -> void:
+	for unit in units:
+		if unit.is_alive() or unit.phases.is_empty():
+			continue
+		var phase: Unit.Phase = unit.phases.pop_front()
+		unit.become(phase.character)
+		unit_affected.emit(unit.cell, "status", "Rises")
+		message.emit(phase.announcement if phase.announcement != "" else "%s rises again" % unit.name)
+	for unit in units:
+		if unit.is_alive() and unit.summoner != null and not unit.summoner.is_alive():
+			unit.take_damage(unit.hp)
+			message.emit("%s crumbles to dust" % unit.name)

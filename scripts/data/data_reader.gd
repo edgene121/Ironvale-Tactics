@@ -132,6 +132,11 @@ func children(key: String, fallback: Variant = null) -> Array:
 	return result
 
 
+## A reader for `value`, found under this one at `label`, sharing its report.
+func nested(value: Variant, label: String) -> RefCounted:
+	return get_script().new(value, "%s.%s" % [_path, label], _errors)
+
+
 ## Key -> reader, for every value of the object under `key`.
 func keyed_children(key: String, fallback: Variant = null) -> Dictionary:
 	var result := {}

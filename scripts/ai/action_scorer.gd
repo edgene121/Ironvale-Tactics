@@ -15,6 +15,13 @@ const SP_WEIGHT := 0.8
 const PUSH_WEIGHT := 2.0
 ## Worth of each bond rank a push takes away from the victim.
 const BOND_BREAK_WEIGHT := 2.5
+## How much a summoned unit is worth per point of its health and attack.
+const SUMMON_HEALTH_WEIGHT := 0.5
+const SUMMON_ATTACK_WEIGHT := 1.0
+## Lost per cell between the summoned unit and the nearest opponent.
+const SUMMON_DISTANCE_WEIGHT := 0.5
+## A boss rising in a new form is far from finished.
+const PHASE_DISCOUNT := 0.5
 
 
 static func score(
@@ -22,6 +29,9 @@ static func score(
 	threat: ThreatMap
 ) -> float:
 	var total := -action.cost * SP_WEIGHT
+	var summon := action.summon_effect()
+	if summon != null:
+		total += _summon_value(battle, actor, summon, target)
 	for outcome in Actions.forecast(battle, actor, action, origin, target):
 		var friendly := outcome.unit.team == actor.team
 		var effect := _harm(outcome) * (-FRIENDLY_FIRE_WEIGHT if friendly else 1.0)
@@ -30,6 +40,8 @@ static func score(
 			effect += _status_swing(battle, outcome, friendly, threat)
 			effect += _push_value(battle, outcome) * (-1.0 if friendly else 1.0)
 		total += effect + (help if friendly else -help)
+		if not friendly:
+			total += mini(outcome.drained, actor.max_hp - actor.hp)
 	return total
 
 
@@ -39,7 +51,7 @@ static func _harm(outcome: Actions.Outcome) -> float:
 		return 0.0
 	var amount := float(mini(outcome.damage, outcome.unit.hp))
 	if outcome.kills:
-		amount += KILL_VALUE
+		amount += KILL_VALUE * (PHASE_DISCOUNT if not outcome.unit.phases.is_empty() else 1.0)
 	return amount * outcome.unit.character.class_def.priority / 100.0
 
 
@@ -108,3 +120,20 @@ static func _push_value(battle: Battle, outcome: Actions.Outcome) -> float:
 	var lost_cover := battle.grid.defense_at(unit.cell) - battle.grid.defense_at(outcome.cell)
 	var lost_support := battle.support_rank(unit, unit.cell) - battle.support_rank(unit, outcome.cell)
 	return 1.0 + lost_cover * PUSH_WEIGHT + lost_support * BOND_BREAK_WEIGHT
+
+
+## A summoned fighter is worth its staying power and bite, more so the nearer
+## it appears to the opponents.
+static func _summon_value(battle: Battle, actor: Unit, summon: Defs.EffectDef, cell: Vector2i) -> float:
+	var level := actor.character.level
+	var worth := (
+		summon.summoned.stat_at("hp", level) * SUMMON_HEALTH_WEIGHT
+		+ summon.summoned.stat_at("attack", level) * SUMMON_ATTACK_WEIGHT
+	)
+	var nearest := INF
+	for other in battle.units:
+		if other.is_alive() and other.team != actor.team:
+			nearest = minf(nearest, Grid.distance(cell, other.cell))
+	if nearest < INF:
+		worth -= nearest * SUMMON_DISTANCE_WEIGHT
+	return worth

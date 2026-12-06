@@ -39,6 +39,8 @@ static func effect(entry: Defs.EffectDef) -> String:
 			var text := "%s damage (%s)" % [entry.school.capitalize(), " + ".join(parts)]
 			if entry.wounded_power > 0:
 				text += ", %d%% below half health" % entry.wounded_power
+			if entry.drain > 0:
+				text += ", drains %d%%" % entry.drain
 			return text
 		"heal":
 			if entry.power == 0:
@@ -53,6 +55,8 @@ static func effect(entry: Defs.EffectDef) -> String:
 			return "%s for %d turn(s): %s" % [entry.status.name, entry.duration, entry.status.description]
 		"cleanse":
 			return "Cures ailments"
+		"summon":
+			return "Calls up a %s (at most %d at once)" % [entry.summoned.name.to_lower() if entry.summoned else entry.summon_id, entry.limit]
 	return entry.kind
 
 
@@ -115,7 +119,12 @@ static func equip_difference(character: Character, candidate: Defs.ItemDef) -> S
 static func outcome(result: Actions.Outcome) -> String:
 	var parts: Array[String] = []
 	if result.damage > 0:
-		parts.append("%d damage%s" % [result.damage, " - falls!" if result.kills else ""])
+		var end := ""
+		if result.kills:
+			end = " - falls!" if result.unit.phases.is_empty() else " - rises again!"
+		parts.append("%d damage%s" % [result.damage, end])
+	if result.drained > 0:
+		parts.append("drains %d" % result.drained)
 	if result.heal > 0:
 		parts.append("heals %d" % result.heal)
 	if result.sp > 0:
@@ -143,10 +152,12 @@ static func experience(character: Character) -> String:
 	return "XP %d/%d" % [character.xp, Character.XP_PER_LEVEL]
 
 
-## "Raider x3, Marksman x1"
-static func enemy_roster(mission: MissionDef) -> String:
+## "Raider x3, Marksman x1", leaving out foes the campaign flags keep away.
+static func enemy_roster(mission: MissionDef, flags: Dictionary = {}) -> String:
 	var totals := {}
 	for spawn in mission.enemies:
+		if not spawn.appears(flags):
+			continue
 		var name := spawn.character.class_def.name
 		totals[name] = totals.get(name, 0) + 1
 	var parts: Array[String] = []
@@ -168,7 +179,9 @@ static func save(loaded: SaveGame.Loaded) -> String:
 	var campaign := loaded.campaign
 	var where := "Campaign complete"
 	if not campaign.is_complete():
-		where = "Mission %d: %s" % [campaign.progress + 1, campaign.current_mission().name]
+		var mission := campaign.current_mission()
+		var title := mission.name if mission != null else "a choice of roads"
+		where = "Mission %d: %s" % [campaign.progress + 1, title]
 	if loaded.battle != null:
 		where += " (turn %d)" % loaded.battle.turn
 	var bias: int = Time.get_time_zone_from_system()["bias"]

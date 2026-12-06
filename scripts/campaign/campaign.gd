@@ -9,6 +9,7 @@ const GameData := preload("res://scripts/data/game_data.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
 const Inventory := preload("res://scripts/inventory.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
+const RouteDef := preload("res://scripts/data/route_def.gd")
 const Unit := preload("res://scripts/unit.gd")
 
 ## Experience every hero still standing earns for winning a mission.
@@ -34,8 +35,11 @@ class Report:
 
 var data: GameData
 var roster: Array[Character] = []
-## Number of missions won.
+## Number of steps of the route completed.
 var progress := 0
+## Id of the mission taken at each step: those completed, then the current
+## one once it is known.
+var taken: Array[String] = []
 var gold := 0
 var inventory: Inventory
 var bonds: Bonds
@@ -52,12 +56,49 @@ func _init(game_data: GameData) -> void:
 
 
 func is_complete() -> bool:
-	return progress >= data.mission_order.size()
+	return progress >= data.route.steps.size()
 
 
-## The next mission to fight, or null once the campaign is won.
+func current_step() -> RouteDef.Step:
+	return null if is_complete() else data.route.steps[progress]
+
+
+## The next mission to fight, or null once the campaign is won or while a
+## choice of missions is waiting.
 func current_mission() -> MissionDef:
-	return null if is_complete() else data.missions[data.mission_order[progress]]
+	var step := current_step()
+	if step == null:
+		return null
+	if taken.size() > progress:
+		return step.option(taken[progress])
+	return null if step.is_choice() else step.options[0]
+
+
+func needs_choice() -> bool:
+	var step := current_step()
+	return step != null and step.is_choice() and taken.size() <= progress
+
+
+## Settles which mission of a choice the company takes on. Final once made.
+func choose(mission_id: String) -> bool:
+	if not needs_choice() or not current_step().has(mission_id):
+		return false
+	taken.append(mission_id)
+	return true
+
+
+## Flags set by the missions won so far, as {flag: true}.
+func flags() -> Dictionary:
+	var result := {}
+	for i in mini(progress, taken.size()):
+		for flag in data.missions[taken[i]].sets_flags:
+			result[flag] = true
+	return result
+
+
+## The act the company is in, or null for a campaign without acts.
+func current_act() -> RouteDef.Act:
+	return data.route.act_of(mini(progress, data.route.steps.size() - 1))
 
 
 ## A battle for the current mission. It works on copies, so abandoning or losing
@@ -71,25 +112,31 @@ func battle_for(mission: MissionDef) -> Battle:
 	var party: Array[Character] = []
 	for member in roster:
 		party.append(member.clone())
-	var battle := build_battle(data, mission, party)
+	var battle := build_battle(data, mission, party, flags())
 	battle.inventory = inventory.clone()
 	battle.bonds = bonds.clone()
 	return battle
 
 
-static func build_battle(game_data: GameData, mission: MissionDef, party: Array[Character]) -> Battle:
+## Foes are left out when the campaign flags in `set_flags` say they do not come.
+static func build_battle(
+	game_data: GameData, mission: MissionDef, party: Array[Character], set_flags: Dictionary = {}
+) -> Battle:
 	var battle := Battle.new(Grid.new(mission.rows, game_data.terrain))
 	battle.mission_id = mission.id
 	battle.objective = mission.objective
 	for i in mini(party.size(), mission.deployment.size()):
 		battle.add_unit(Unit.new(party[i], Unit.Team.PLAYER, mission.deployment[i]))
 	for spawn in mission.enemies:
-		battle.add_unit(_enemy(spawn))
+		if spawn.appears(set_flags):
+			battle.add_unit(_enemy(spawn))
 	for entry in mission.waves:
 		var wave := Battle.Wave.new(entry.turn)
 		for spawn in entry.spawns:
-			wave.units.append(_enemy(spawn))
-		battle.waves.append(wave)
+			if spawn.appears(set_flags):
+				wave.units.append(_enemy(spawn))
+		if not wave.units.is_empty():
+			battle.waves.append(wave)
 	return battle
 
 
@@ -109,6 +156,8 @@ func finish(battle: Battle) -> Report:
 		var joined: Character = recruit.clone()
 		roster.append(joined)
 		report.recruits.append(joined)
+	if taken.size() == progress:
+		taken.append(mission.id)
 	progress += 1
 	return report
 
@@ -219,4 +268,6 @@ static func _enemy(spawn: MissionDef.Spawn) -> Unit:
 	var unit := Unit.new(spawn.character.clone(), Unit.Team.ENEMY, spawn.cell)
 	unit.behavior = spawn.behavior
 	unit.is_leader = spawn.is_leader
+	for phase in spawn.phases:
+		unit.phases.append(Unit.Phase.new(phase.character.clone(), phase.announcement))
 	return unit
