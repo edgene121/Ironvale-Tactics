@@ -1,0 +1,27 @@
+{
+	"name": "The Silent Abbey",
+	"briefing": "A necromancer has made the abbey chapel its own and stands on the old shrine, raising the brothers from their graves. Kill it and its servants fall with it.",
+	"map": [
+		"...............",
+		"..ff.#######...",
+		"..ff.#.....#...",
+		".....#..+..#...",
+		"...............",
+		"...............",
+		".....#.....#...",
+		"..hh.#.....#...",
+		"..hh.#######...",
+		"..............."
+	],
+	"deployment": [[0, 3], [0, 4], [0, 5], [0, 6], [1, 4], [1, 5]],
+	"enemies": [
+		{"name": "Brother Aurel", "class": "necromancer", "level": 7, "at": [8, 3], "behavior": "hold", "leader": true},
+		{"class": "skeleton", "level": 6, "at": [7, 4]},
+		{"class": "skeleton", "level": 6, "at": [9, 5]},
+		{"class": "cultist", "level": 6, "at": [13, 2], "behavior": "guard"},
+		{"class": "crossbowman", "level": 6, "at": [13, 7]},
+		{"class": "dark_knight", "level": 7, "at": [12, 4]}
+	],
+	"objective": {"type": "defeat_leader"},
+	"reward": {"gold": 320, "items": {"remedy": 2}}
+}

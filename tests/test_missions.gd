@@ -173,20 +173,25 @@ func test_every_shipped_mission_plays_to_a_decision() -> void:
 	check(data.load_directory(), "
 ".join(data.errors))
 	var campaign := Campaign.new(data)
-	for i in data.mission_order.size():
-		campaign.progress = i
-		var battle := campaign.create_battle()
-		var problem := ""
-		var actions := 0
-		while problem == "" and not battle.is_over() and battle.turn <= 40 and actions < 1500:
-			if EnemyAI.step(battle) == null:
-				battle.end_turn()
-			actions += 1
-			problem = broken_invariant(battle)
-		var id := campaign.current_mission().id
-		equal(problem, "", "%s: rules hold" % id)
-		check(battle.is_over(), "%s: reaches a result" % id)
+	var path: Array[String] = []
+	for i in data.route.steps.size():
+		var step := data.route.steps[i]
+		for mission in step.options:
+			campaign.progress = i
+			campaign.taken = path.duplicate()
+			campaign.taken.append(mission.id)
+			var battle := campaign.create_battle()
+			var problem := ""
+			var actions := 0
+			while problem == "" and not battle.is_over() and battle.turn <= 40 and actions < 1500:
+				if EnemyAI.step(battle) == null:
+					battle.end_turn()
+				actions += 1
+				problem = broken_invariant(battle)
+			equal(problem, "", "%s: rules hold" % mission.id)
+			check(battle.is_over(), "%s: reaches a result" % mission.id)
+		path.append(step.options[0].id)
 		for member in campaign.roster:
 			member.gain_experience(150)
-		for recruit in campaign.current_mission().recruits:
+		for recruit in step.options[0].recruits:
 			campaign.roster.append(recruit.clone())

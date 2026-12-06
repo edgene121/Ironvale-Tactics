@@ -89,5 +89,15 @@
 	"abyssal_tome": {"name": "Abyssal Tome", "description": "Its pages are warm and black.", "slot": "weapon", "type": "tome",
 		"range": [1, 3], "school": "magical", "modifiers": {"magic": 5}},
 	"runed_sword": {"name": "Runed Sword", "description": "Strikes with magic rather than muscle.", "slot": "weapon", "type": "sword",
-		"range": [1, 1], "school": "magical", "modifiers": {"magic": 4, "attack": 2}}
+		"range": [1, 1], "school": "magical", "modifiers": {"magic": 4, "attack": 2}},
+	"rusted_blade": {"name": "Rusted Blade", "description": "Older than the bones holding it.", "slot": "weapon", "type": "rusted",
+		"range": [1, 1], "school": "physical", "modifiers": {"attack": 1}},
+	"black_sword": {"name": "Black Sword", "description": "Heavy and dull, and still deadly.", "slot": "weapon", "type": "greatsword",
+		"range": [1, 1], "school": "physical", "modifiers": {"attack": 4}},
+	"crossbow": {"name": "Crossbow", "description": "Slow to load, hard to stop.", "slot": "weapon", "type": "crossbow",
+		"range": [2, 4], "school": "physical", "modifiers": {"attack": 4}},
+	"hollow_blade": {"name": "Hollow Blade", "description": "It rings like a bell when it strikes.", "slot": "weapon", "type": "greatsword",
+		"range": [1, 1], "school": "physical", "modifiers": {"attack": 5}},
+	"grave_touch": {"name": "Grave Touch", "description": "Cold beyond cold.", "slot": "weapon", "type": "spirit",
+		"range": [1, 2], "school": "magical", "modifiers": {"magic": 3}}
 }

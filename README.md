@@ -8,14 +8,16 @@ Open the folder in Godot and press F5. Developed and verified with Godot 4.7.2; 
 
 ## The game
 
-A five-mission campaign to win back Ironvale Keep.
+A campaign in two acts. Act I (five missions) wins back Ironvale Keep; act II (six steps, two of them a choice between two missions) takes the company north against the cult of the Hollow King.
 
-- **Classes.** Knight, archer, rogue, cleric and mage for the company; raider, marksman, shaman, warg, brute and warlord against it. Each has its own stats, growth, weapons, movement and skills.
+- **Classes.** Knight, archer, rogue, cleric and mage for the company; raider, marksman, shaman, warg, brute, warlord, cultist, necromancer, skeleton, dark knight and crossbowman against it, and a final boss in two forms. Each has its own stats, growth, weapons, movement and skills.
 - **Combat.** No dice: hovering over a target shows exactly what will happen. Physical damage is reduced by defense and terrain, magical damage by resistance.
 - **Skills** cost SP (one point returns each turn). They include area attacks, healing, pushes and buffs, and unlock as heroes level.
 - **Status effects.** Poison, burning, stun, root, slow, weakness, silence, guard and inspiration.
 - **Enemies** weigh every cell they can reach against every action they can take there. They focus on fragile and wounded heroes, avoid hitting each other, heal and buff when it pays, and cautious ones mind where they end their turn. Some stand guard until approached, some never leave their post.
 - **Missions** ask you to rout the enemy, hold out against reinforcements, reach a cell before a turn limit (defeating everyone also wins) or kill the leader.
+- **Branching road.** At a choice the camp shows both missions side by side; the one taken is final and saved at once. Missions can set campaign flags that keep foes away later: sealing the mines removes the skeletons from the finale, holding the bridge removes its reinforcements. One road gains a new hero, the other a cache of equipment.
+- **Act II foes.** Cultists drain life with their bolts (the forecast shows how much). Necromancers raise skeletons on empty cells, up to a limit, and the skeletons crumble when their master falls; the AI weighs a summoning by the summoned unit's strength and how close to the fight it appears. The Hollow King rises as the Hollow Wraith when first struck down, at full health and free of ailments; the forecast says "rises again" instead of "falls".
 - **Equipment and supplies.** Weapons set attack range; armour and accessories change stats. Win gold and items, then buy, sell and equip between missions. Potions and other consumables are shared by the company and cost an action to use.
 - **Levelling.** Harming foes and helping allies earns experience, up to level 12. Heroes who fall return after a victory. A lost mission is replayed with the company as it was.
 - **Promotion.** From level 6 each hero chooses between two advanced classes: paladin or sentinel, ranger or sniper, assassin or duelist, priest or templar, sorcerer or spellblade. The choice is shown on the company screen with each class's stat gains, growth, new skill and equipment. Advanced classes keep everything learned so far, grow differently from then on, can use new weapon or armour families and bring a piece of kit of their own; anything the new class cannot use goes to the stores.
@@ -55,7 +57,7 @@ A five-mission campaign to win back Ironvale Keep.
 
 ## Changing the content
 
-Classes, skills, statuses, items and missions are plain JSON, keyed by id. An advanced class names the class it is promoted from with `advances_from` and lists stat `bonus`es instead of base stats. `bonds.json` holds bond ranks, how points are earned and the talk lines of each starting class; `skirmish.json` holds the skirmish difficulties, enemy squad costs, objective weights and which terrain plays which part on a generated map. A new entry needs no code as long as it uses the existing effect types (`damage`, `heal`, `restore_sp`, `push`, `status`, `cleanse`) and objective types (`rout`, `survive`, `reach`, `defeat_leader`). A new mission is a file in `data/missions/` plus its id in `data/campaign.json`.
+Classes, skills, statuses, items and missions are plain JSON, keyed by id. An advanced class names the class it is promoted from with `advances_from` and lists stat `bonus`es instead of base stats. `bonds.json` holds bond ranks, how points are earned and the talk lines of each starting class; A campaign step in `campaign.json` is a mission id or `{"choice": prompt, "options": [ids]}`, and `acts` say at which step each act starts. A mission can `set` flags; an enemy can appear only `if` a flag is set or `unless` it is, and can have `phases` (later forms). New effect types: `summon` (a class, with a `limit`) and a `drain` percentage on damage. `skirmish.json` holds the skirmish difficulties, enemy squad costs, objective weights and which terrain plays which part on a generated map. A new entry needs no code as long as it uses the existing effect types (`damage`, `heal`, `restore_sp`, `push`, `status`, `cleanse`) and objective types (`rout`, `survive`, `reach`, `defeat_leader`). A new mission is a file in `data/missions/` plus its id in `data/campaign.json`.
 
 Everything is checked when the game starts: unknown or misspelled fields, missing references, equipment a class cannot use and units placed off the map are all reported with their location. Copy an existing entry as a starting point.
 
@@ -71,7 +73,7 @@ The tests cover movement, combat, skills, statuses, AI decisions, objectives and
 
 ## Status
 
-Stage 3 (in progress): class promotion, support bonds and generated skirmishes, on top of stage 2 (data-defined classes, skills, status effects, a utility-based enemy AI, five missions, items and equipment, levelling, save/load and menus).
+Stage 3 (in progress): class promotion, support bonds, generated skirmishes and a branching second act, on top of stage 2 (data-defined classes, skills, status effects, a utility-based enemy AI, five missions, items and equipment, levelling, save/load and menus).
 
 Stage 2 was verified in Godot 4.7.2 on Windows: the project imports, all tests pass, and the game starts headlessly; its main screens were rendered in a window and the screenshots checked. For stage 3, the project imports and the whole test suite passes headlessly in Godot 4.7.2 (including tests that drive the new screens through button presses); a few generated maps were also printed and looked over. The new screens have not been looked at in a window.
 

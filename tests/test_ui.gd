@@ -258,12 +258,19 @@ func test_every_mission_can_be_shown_and_inspected() -> void:
 	await launch()
 	await press("New campaign")
 	var campaign: Variant = main.session.campaign
-	for i in main.session.data.mission_order.size():
+	var steps: Array = main.session.data.route.steps
+	var path: Array[String] = []
+	for i in steps.size():
 		campaign.progress = i
+		campaign.taken.assign(path)
 		main.show_screen("campaign")
 		await settle()
+		if steps[i].is_choice():
+			await press("Take this road")
+			equal(campaign.taken.size(), i + 1, "step %d: the choice is made" % i)
 		await press("Begin mission")
 		var screen: BattleScreen = main.screen
+		path.append(screen.battle.mission_id)
 		screen.select_next()
 		for unit in screen.battle.units:
 			screen.board._set_hover(unit.cell)
@@ -273,7 +280,7 @@ func test_every_mission_can_be_shown_and_inspected() -> void:
 		check(board.get_rect().size.x >= board.tile_size() * screen.battle.grid.width, "map %d fits across" % i)
 		equal(board.cell_at(board.cell_rect(far).get_center()), far, "map %d maps points to cells" % i)
 		check(screen.panel.unit_card.text != "", "map %d describes units" % i)
-	campaign.progress = main.session.data.mission_order.size()
+	campaign.progress = steps.size()
 	main.show_screen("campaign")
 	await settle()
 	check(buttons(main.screen).any(

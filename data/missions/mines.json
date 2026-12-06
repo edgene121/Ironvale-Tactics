@@ -1,0 +1,28 @@
+{
+	"name": "The Old Mines",
+	"briefing": "The cult brings its dead up through the old silver mines. Fight through the tunnels and seal the far shaft, and fewer of them will stand at the Spire.",
+	"map": [
+		"..#####........",
+		"..#...#..###...",
+		"......#..#.....",
+		"...........#...",
+		"..####.....#...",
+		"..#..#.###.###.",
+		".....#...#.....",
+		"..#......#..hh.",
+		"..########.....",
+		"..............."
+	],
+	"deployment": [[0, 2], [1, 2], [0, 3], [1, 3], [0, 1], [1, 1]],
+	"enemies": [
+		{"class": "skeleton", "level": 6, "at": [10, 2]},
+		{"class": "skeleton", "level": 6, "at": [12, 3]},
+		{"class": "skeleton", "level": 6, "at": [7, 3]},
+		{"class": "crossbowman", "level": 6, "at": [13, 7], "behavior": "guard"},
+		{"class": "cultist", "level": 6, "at": [8, 6]},
+		{"class": "dark_knight", "level": 6, "at": [13, 1], "behavior": "hold"}
+	],
+	"objective": {"type": "reach", "cell": [14, 0], "turn_limit": 10},
+	"sets": ["mines_sealed"],
+	"reward": {"gold": 220, "items": {"ether": 2}}
+}

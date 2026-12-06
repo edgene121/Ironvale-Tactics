@@ -1,0 +1,27 @@
+{
+	"name": "Ashford Village",
+	"briefing": "Cultists are herding the people of Ashford north. Free them, and a huntress among them has sworn to follow you.",
+	"map": [
+		"...............",
+		"...##...##.....",
+		"...##...##..ff.",
+		"...............",
+		"......+........",
+		"...............",
+		"...##...##.....",
+		"...##...##..ff.",
+		"...............",
+		"..............."
+	],
+	"deployment": [[0, 3], [0, 4], [0, 5], [1, 3], [1, 4], [1, 5]],
+	"enemies": [
+		{"class": "raider", "level": 7, "at": [11, 3]},
+		{"class": "raider", "level": 7, "at": [12, 5]},
+		{"class": "brute", "level": 7, "at": [12, 1]},
+		{"class": "cultist", "level": 7, "at": [10, 4]},
+		{"class": "marksman", "level": 7, "at": [14, 0], "behavior": "guard"},
+		{"class": "crossbowman", "level": 7, "at": [13, 8]}
+	],
+	"objective": {"type": "rout"},
+	"reward": {"gold": 200, "recruits": [{"name": "Fenn", "class": "archer", "level": 6, "equipment": {"weapon": "long_bow"}}]}
+}

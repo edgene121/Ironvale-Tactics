@@ -14,5 +14,15 @@
 		"venom_dirk": 1, "steel_sword": 2, "long_bow": 2, "brigandine": 2, "warded_robe": 2, "sun_staff": 2,
 		"wardens_blade": 3, "storm_tome": 3, "plate_armour": 3, "march_boots": 3
 	},
-	"missions": ["ford", "marsh", "watchtower", "pass", "keep"]
+	"missions": [
+		"ford", "marsh", "watchtower", "pass", "keep", "crossroads",
+		{"choice": "The cult moves on two fronts. Seal the mines its dead climb out of, or hold the bridge its war band must cross?", "options": ["mines", "bridge"]},
+		"abbey",
+		{"choice": "Ashford's people are being marched north, and a cache of cult arms lies hidden in the Wolfwood. There is time for one.", "options": ["village", "woods"]},
+		"stair", "spire"
+	],
+	"acts": [
+		{"name": "Act I: The Keep", "intro": "Gorrak's raiders hold Ironvale Keep. Win it back.", "start": 0},
+		{"name": "Act II: The Hollow King", "intro": "With Gorrak dead, the true power behind him shows itself: a cult in the north, serving a king who should have died a century ago. The company rides out again.", "start": 5}
+	]
 }

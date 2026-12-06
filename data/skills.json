@@ -173,5 +173,30 @@
 		"name": "Arcane Edge", "description": "A sword stroke carried on a spell.",
 		"cost": 4, "target": "enemy", "range": [1, 1],
 		"effects": [{"type": "damage", "school": "magical", "power": 150, "bonus": 2}]
+	},
+	"blood_bolt": {
+		"name": "Blood Bolt", "description": "Dark magic that heals its caster by half the harm done.",
+		"cost": 3, "target": "enemy", "range": [1, 3],
+		"effects": [{"type": "damage", "school": "magical", "power": 100, "drain": 50}]
+	},
+	"raise_dead": {
+		"name": "Raise Dead", "description": "Calls a skeleton out of the ground.",
+		"cost": 5, "target": "cell", "range": [1, 2],
+		"effects": [{"type": "summon", "class": "skeleton", "limit": 2}]
+	},
+	"dread_strike": {
+		"name": "Dread Strike", "description": "A blow that leaves the victim shaking.",
+		"cost": 4, "target": "enemy", "range": "weapon",
+		"effects": [{"type": "damage", "school": "physical", "power": 110}, {"type": "status", "status": "weakened"}]
+	},
+	"piercing_bolt": {
+		"name": "Piercing Bolt", "description": "Pins a foot to the ground.",
+		"cost": 4, "target": "enemy", "range": "weapon",
+		"effects": [{"type": "damage", "school": "physical", "power": 110}, {"type": "status", "status": "rooted"}]
+	},
+	"soul_storm": {
+		"name": "Soul Storm", "description": "Tears life from every foe nearby.",
+		"cost": 7, "target": "self", "radius": 2, "affects": "enemies",
+		"effects": [{"type": "damage", "school": "magical", "power": 90, "drain": 30}]
 	}
 }

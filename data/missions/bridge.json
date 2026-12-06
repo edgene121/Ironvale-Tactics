@@ -1,0 +1,30 @@
+{
+	"name": "Greywater Bridge",
+	"briefing": "The cult's war band must cross the Greywater to reach the Spire. Hold the bridge and the ford until the river rises, and that band will never arrive.",
+	"map": [
+		"......ww.......",
+		"..f...ww...f...",
+		"......ww.......",
+		"..h...~~.......",
+		"...............",
+		"...............",
+		"..h...ww...hh..",
+		"......ww.......",
+		"..f...ww...f...",
+		"......ww......."
+	],
+	"deployment": [[4, 4], [4, 5], [3, 4], [3, 5], [2, 4], [2, 5]],
+	"enemies": [
+		{"class": "raider", "level": 6, "at": [12, 2]},
+		{"class": "raider", "level": 6, "at": [12, 7]},
+		{"class": "warg", "level": 6, "at": [13, 4]},
+		{"class": "crossbowman", "level": 6, "at": [14, 5]}
+	],
+	"reinforcements": [
+		{"turn": 3, "enemies": [{"class": "dark_knight", "level": 6, "at": [14, 4]}, {"class": "cultist", "level": 6, "at": [14, 0]}]},
+		{"turn": 5, "enemies": [{"class": "raider", "level": 7, "at": [14, 9]}, {"class": "warg", "level": 6, "at": [14, 5]}]}
+	],
+	"objective": {"type": "survive", "turns": 6},
+	"sets": ["bridge_held"],
+	"reward": {"gold": 240, "items": {"potion": 2}}
+}

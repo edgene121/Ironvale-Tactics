@@ -1,0 +1,43 @@
+{
+	"name": "The Hollow Spire",
+	"briefing": "The Hollow King waits on the shrine at the heart of his Spire, and the shrine keeps him whole. Strike him down, and be ready: what wears the crown is not what lies inside the armour.",
+	"map": [
+		"................",
+		"..ff......#####.",
+		"..ff......#...#.",
+		"..........#.+.#.",
+		"....hh..........",
+		"....hh..........",
+		"..........#...#.",
+		"..~~......#...#.",
+		"..~~......##.##.",
+		"................",
+		"......hh........",
+		"................"
+	],
+	"deployment": [[0, 4], [0, 5], [0, 6], [1, 4], [1, 5], [1, 6]],
+	"enemies": [
+		{
+			"name": "The Hollow King", "class": "hollow_king", "level": 9, "at": [12, 3], "behavior": "guard", "leader": true,
+			"phases": [{
+				"class": "hollow_wraith", "level": 9,
+				"announce": "The Hollow King's armour falls empty, and something worse rises out of it."
+			}]
+		},
+		{"class": "dark_knight", "level": 8, "at": [9, 4], "behavior": "guard"},
+		{"class": "necromancer", "level": 8, "at": [13, 5]},
+		{"class": "cultist", "level": 8, "at": [8, 9]},
+		{"class": "crossbowman", "level": 8, "at": [9, 1]},
+		{"class": "skeleton", "level": 8, "at": [12, 8], "unless": "mines_sealed"},
+		{"class": "skeleton", "level": 8, "at": [9, 6], "unless": "mines_sealed"}
+	],
+	"reinforcements": [
+		{"turn": 4, "enemies": [
+			{"class": "dark_knight", "level": 8, "at": [15, 0], "unless": "bridge_held"},
+			{"class": "warg", "level": 8, "at": [15, 11], "unless": "bridge_held"}
+		]},
+		{"turn": 6, "enemies": [{"class": "cultist", "level": 8, "at": [15, 6]}]}
+	],
+	"objective": {"type": "defeat_leader"},
+	"reward": {"gold": 500}
+}

@@ -209,5 +209,74 @@
 		"equipment": {"weapon": "runed_sword"},
 		"priority": 125, "caution": 50,
 		"skills": {"arcane_edge": 6}
+	},
+	"cultist": {
+		"name": "Cultist", "glyph": "Cu",
+		"description": "Sworn to the Hollow King. Its bolts drink the life they take.",
+		"base": {"hp": 17, "sp": 12, "attack": 4, "magic": 6, "defense": 1, "resistance": 4, "movement": 4},
+		"growth": {"hp": 180, "sp": 80, "attack": 30, "magic": 90, "defense": 30, "resistance": 50},
+		"weapons": ["charm"], "armour": ["robe"],
+		"equipment": {"weapon": "bone_charm"},
+		"priority": 125, "caution": 70,
+		"skills": {"blood_bolt": 1, "hex": 4}
+	},
+	"necromancer": {
+		"name": "Necromancer", "glyph": "Nc",
+		"description": "Raises the dead to fight in its place. Its servants crumble when it falls.",
+		"base": {"hp": 18, "sp": 16, "attack": 3, "magic": 7, "defense": 1, "resistance": 5, "movement": 4},
+		"growth": {"hp": 180, "sp": 100, "attack": 20, "magic": 100, "defense": 30, "resistance": 60},
+		"weapons": ["charm"], "armour": ["robe"],
+		"equipment": {"weapon": "bone_charm"},
+		"priority": 150, "caution": 90,
+		"skills": {"raise_dead": 1, "blood_bolt": 1}
+	},
+	"skeleton": {
+		"name": "Skeleton", "glyph": "Sk",
+		"description": "Old bones bound to a necromancer's will.",
+		"base": {"hp": 11, "sp": 0, "attack": 6, "magic": 0, "defense": 2, "resistance": 0, "movement": 4},
+		"growth": {"hp": 150, "attack": 80, "defense": 30},
+		"weapons": ["rusted"], "armour": [],
+		"equipment": {"weapon": "rusted_blade"},
+		"priority": 70, "caution": 0
+	},
+	"dark_knight": {
+		"name": "Dark Knight", "glyph": "DK",
+		"description": "A fallen knight in black plate. Slow, and very hard to hurt.",
+		"base": {"hp": 28, "sp": 8, "attack": 8, "magic": 0, "defense": 5, "resistance": 2, "movement": 3},
+		"growth": {"hp": 280, "sp": 50, "attack": 100, "defense": 70, "resistance": 30},
+		"weapons": ["greatsword"], "armour": ["heavy"],
+		"equipment": {"weapon": "black_sword"},
+		"priority": 95, "caution": 20,
+		"skills": {"dread_strike": 1}
+	},
+	"crossbowman": {
+		"name": "Crossbowman", "glyph": "Xb",
+		"description": "Bolts that pin a target where it stands.",
+		"base": {"hp": 16, "sp": 8, "attack": 6, "magic": 0, "defense": 2, "resistance": 1, "movement": 4},
+		"growth": {"hp": 190, "sp": 50, "attack": 100, "defense": 40, "resistance": 20},
+		"weapons": ["crossbow"], "armour": ["light"],
+		"equipment": {"weapon": "crossbow"},
+		"priority": 105, "caution": 70,
+		"skills": {"piercing_bolt": 2}
+	},
+	"hollow_king": {
+		"name": "Hollow King", "glyph": "HK",
+		"description": "An empty crown on an empty suit of armour, still giving orders.",
+		"base": {"hp": 52, "sp": 18, "attack": 9, "magic": 6, "defense": 4, "resistance": 4, "movement": 4},
+		"growth": {"hp": 340, "sp": 80, "attack": 100, "magic": 60, "defense": 50, "resistance": 50},
+		"weapons": ["greatsword"], "armour": ["heavy"],
+		"equipment": {"weapon": "hollow_blade"},
+		"priority": 170, "caution": 15,
+		"skills": {"cleave": 1, "dread_strike": 1, "raise_dead": 1}
+	},
+	"hollow_wraith": {
+		"name": "Hollow Wraith", "glyph": "HW",
+		"description": "What was inside the armour: a storm of stolen life.",
+		"base": {"hp": 40, "sp": 24, "attack": 4, "magic": 10, "defense": 2, "resistance": 7, "movement": 5},
+		"growth": {"hp": 280, "sp": 100, "attack": 30, "magic": 120, "defense": 30, "resistance": 70},
+		"weapons": ["spirit"], "armour": [],
+		"equipment": {"weapon": "grave_touch"},
+		"priority": 170, "caution": 10,
+		"skills": {"soul_storm": 1, "blood_bolt": 1}
 	}
 }

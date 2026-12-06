@@ -1,0 +1,27 @@
+{
+	"name": "The Frozen Stair",
+	"briefing": "The only way up to the Spire is a stair cut into the mountain. Reach the gate at the top before the cult can bar it.",
+	"map": [
+		"hhhhhhhh.....hh",
+		"hh....hh..##...",
+		"...##.....##.hh",
+		"...##..hh......",
+		".......hh..##..",
+		"..hh.......##..",
+		"..hh..##.......",
+		"......##..hh...",
+		"hh........hh.hh",
+		"hhhh..hhhhhhhhh"
+	],
+	"deployment": [[0, 4], [0, 5], [0, 6], [0, 7], [1, 4], [1, 7]],
+	"enemies": [
+		{"class": "dark_knight", "level": 8, "at": [13, 1], "behavior": "guard"},
+		{"class": "crossbowman", "level": 8, "at": [12, 3]},
+		{"class": "crossbowman", "level": 8, "at": [9, 6]},
+		{"class": "cultist", "level": 8, "at": [12, 7]},
+		{"class": "warg", "level": 8, "at": [8, 8]},
+		{"class": "raider", "level": 8, "at": [10, 4]}
+	],
+	"objective": {"type": "reach", "cell": [14, 1], "turn_limit": 10},
+	"reward": {"gold": 300, "items": {"great_potion": 1, "ether": 1}}
+}
