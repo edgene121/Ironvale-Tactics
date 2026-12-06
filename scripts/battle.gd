@@ -3,6 +3,7 @@ extends RefCounted
 ## Holds no scene nodes, so it can be tested headlessly.
 
 const Actions := preload("res://scripts/actions.gd")
+const Bonds := preload("res://scripts/bonds.gd")
 const Defs := preload("res://scripts/data/defs.gd")
 const Experience := preload("res://scripts/experience.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
@@ -12,7 +13,7 @@ const Unit := preload("res://scripts/unit.gd")
 
 signal message(text: String)
 ## Something visible happened on a cell. `kind` is "damage", "heal", "sp",
-## "status" or "level".
+## "status", "level" or "bond".
 signal unit_affected(cell: Vector2i, kind: String, text: String)
 
 ## Skill points every unit recovers at the start of its team's turn.
@@ -35,6 +36,8 @@ var mission_id := ""
 var units: Array[Unit] = []
 ## The company's supplies, which heroes use consumables from.
 var inventory := Inventory.new()
+## Support bonds between the heroes, which grow during the battle.
+var bonds := Bonds.new(null)
 ## Waves still to come, in any order.
 var waves: Array[Wave] = []
 var active_team: Unit.Team = Unit.Team.PLAYER
@@ -157,9 +160,39 @@ func use(actor: Unit, action: Defs.ActionDef, target: Vector2i) -> bool:
 	Actions.apply(self, outcomes)
 	for outcome in outcomes:
 		_report(actor, outcome)
-	if actor.team == Unit.Team.PLAYER and actor.is_alive() and action.kind != "item":
-		_reward(actor, Experience.award_for(actor, outcomes))
+	if actor.team != Unit.Team.PLAYER:
+		return true
+	var lesson := Experience.award_for(actor, outcomes)
+	if actor.is_alive() and action.kind != "item":
+		_reward(actor, lesson)
+	if lesson > 0:
+		_strengthen_bonds(actor, outcomes)
 	return true
+
+
+## The hero beside `cell` with whom `unit` shares the strongest bond, or null.
+## Only heroes have bonds.
+func supporter(unit: Unit, cell: Vector2i) -> Unit:
+	if unit.team != Unit.Team.PLAYER or bonds.rules == null:
+		return null
+	var best: Unit = null
+	var best_rank := 0
+	for other in units:
+		if other == unit or not other.is_alive() or other.team != unit.team:
+			continue
+		if Grid.distance(other.cell, cell) != 1:
+			continue
+		var rank := bonds.rank(unit.name, other.name)
+		if rank > best_rank:
+			best = other
+			best_rank = rank
+	return best
+
+
+## The bond rank `unit` would fight with if it stood on `cell`, or 0.
+func support_rank(unit: Unit, cell: Vector2i) -> int:
+	var partner := supporter(unit, cell)
+	return bonds.rank(unit.name, partner.name) if partner != null else 0
 
 
 func can_attack(attacker: Unit, target: Unit) -> bool:
@@ -283,6 +316,29 @@ func _reward(hero: Unit, experience: int) -> void:
 	message.emit("%s reaches level %d" % [hero.name, advance.to_level])
 	for skill in advance.learned:
 		message.emit("%s learns %s" % [hero.name, skill.name])
+
+
+## Heroes beside a useful action grow closer to the one who took it, and so
+## does anyone it healed or strengthened.
+func _strengthen_bonds(actor: Unit, outcomes: Array[Actions.Outcome]) -> void:
+	var rules := bonds.rules
+	if rules == null:
+		return
+	var felled := outcomes.any(func(outcome: Actions.Outcome) -> bool: return outcome.kills)
+	var earned := {}
+	for ally in living(actor.team):
+		if ally != actor and Grid.distance(ally.cell, actor.cell) == 1:
+			earned[ally] = rules.side_by_side + (rules.shared_kill if felled else 0)
+	for outcome in outcomes:
+		var ally := outcome.unit
+		if ally != actor and ally.team == actor.team and ally.is_alive() and Experience.helped(outcome):
+			earned[ally] = earned.get(ally, 0) + rules.aid
+	for ally: Unit in earned:
+		var rank := bonds.add(actor.name, ally.name, earned[ally])
+		if rank > 0:
+			var title := bonds.rank_name(rank)
+			unit_affected.emit(ally.cell, "bond", "Bond " + title)
+			message.emit("%s and %s reach bond rank %s" % [actor.name, ally.name, title])
 
 
 func _can_command(unit: Unit) -> bool:

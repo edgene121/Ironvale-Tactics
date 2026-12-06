@@ -4,6 +4,7 @@ extends RefCounted
 ## a damaged or outdated file is refused with a reason instead of breaking the game.
 
 const Battle := preload("res://scripts/battle.gd")
+const Bonds := preload("res://scripts/bonds.gd")
 const Campaign := preload("res://scripts/campaign/campaign.gd")
 const Character := preload("res://scripts/character.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
@@ -12,7 +13,8 @@ const MissionDef := preload("res://scripts/data/mission_def.gd")
 const Reader := preload("res://scripts/data/data_reader.gd")
 const Unit := preload("res://scripts/unit.gd")
 
-const VERSION := 1
+## Saves from version 1 onward load; fields added since then are optional.
+const VERSION := 2
 const AUTOSAVE := "auto"
 const MANUAL_SLOTS: Array[String] = ["1", "2", "3"]
 const DEFAULT_DIRECTORY := "user://saves"
@@ -45,9 +47,12 @@ func exists(slot: String) -> bool:
 	return FileAccess.file_exists(path_for(slot))
 
 
-## Battles can only be saved while the player is in command of an undecided one.
+## Mission battles can only be saved while the player is in command of an
+## undecided one. Skirmishes are never saved.
 static func can_save(battle: Battle) -> bool:
-	return battle == null or (battle.active_team == Unit.Team.PLAYER and not battle.is_over())
+	return battle == null or (
+		battle.mission_id != "" and battle.active_team == Unit.Team.PLAYER and not battle.is_over()
+	)
 
 
 func write(slot: String, campaign: Campaign, battle: Battle = null) -> Error:
@@ -111,6 +116,7 @@ static func encode(campaign: Campaign, battle: Battle = null) -> Dictionary:
 			"gold": campaign.gold,
 			"inventory": _encode_inventory(campaign.inventory),
 			"roster": roster,
+			"bonds": _encode_bonds(campaign.bonds),
 		},
 	}
 	if battle != null:
@@ -122,6 +128,7 @@ static func encode(campaign: Campaign, battle: Battle = null) -> Dictionary:
 			"turn": battle.turn,
 			"inventory": _encode_inventory(battle.inventory),
 			"units": units,
+			"bonds": _encode_bonds(battle.bonds),
 		}
 	return result
 
@@ -129,7 +136,8 @@ static func encode(campaign: Campaign, battle: Battle = null) -> Dictionary:
 func decode(source: Variant) -> Loaded:
 	var result := Loaded.new()
 	var reader := Reader.new(source, "save", result.errors)
-	if reader.integer("version") != VERSION:
+	var version := reader.integer("version")
+	if version < 1 or version > VERSION:
 		result.errors.append("save: made by an incompatible version of the game")
 		return result
 	result.saved_at = reader.integer("saved_at")
@@ -150,13 +158,45 @@ static func _encode_character(character: Character) -> Dictionary:
 	var worn := {}
 	for slot: String in character.equipment:
 		worn[slot] = character.equipment[slot].id
-	return {
+	var result := {
 		"name": character.name,
 		"class": character.class_def.id,
 		"level": character.level,
 		"xp": character.xp,
 		"equipment": worn,
 	}
+	if character.promoted_at > 0:
+		result["promoted_at"] = character.promoted_at
+	return result
+
+
+static func _encode_bonds(bonds: Bonds) -> Array:
+	var result: Array = []
+	for pair in bonds.pairs():
+		result.append({"pair": [pair.first, pair.second], "points": pair.points, "heard": pair.heard})
+	return result
+
+
+## Bonds are optional, as saves from before they existed have none.
+func _decode_bonds(reader: Reader, roster: Array[Character]) -> Bonds:
+	var bonds := Bonds.new(data.bond_rules)
+	var names: Array[String] = []
+	for member in roster:
+		names.append(member.name)
+	var most := data.bond_rules.most_points() if data.bond_rules != null else 0
+	for entry: Reader in reader.children("bonds", []):
+		var pair := entry.strings("pair")
+		var earned := _bounded(entry, "points", 0, most)
+		var rank := data.bond_rules.rank_for(earned) if data.bond_rules != null else 0
+		var heard := _bounded(entry, "heard", 0, rank)
+		entry.finish()
+		if pair.size() != 2 or pair[0] == pair[1] or not names.has(pair[0]) or not names.has(pair[1]):
+			entry.error("a bond must join two heroes of the company")
+		elif bonds.pair(pair[0], pair[1]) != null:
+			entry.error("the bond of %s and %s is listed twice" % [pair[0], pair[1]])
+		else:
+			bonds.restore(pair[0], pair[1], earned, heard)
+	return bonds
 
 
 static func _encode_inventory(inventory: Inventory) -> Dictionary:
@@ -205,6 +245,7 @@ func _decode_campaign(reader: Reader) -> Campaign:
 		campaign.roster.append(member)
 	if campaign.roster.is_empty():
 		reader.error("the company is empty")
+	campaign.bonds = _decode_bonds(reader, campaign.roster)
 	reader.finish()
 	return campaign
 
@@ -235,6 +276,7 @@ func _decode_battle(reader: Reader, campaign: Campaign) -> Battle:
 		func(wave: Battle.Wave) -> bool: return wave.turn > battle.turn
 	))
 	battle.inventory = Inventory.new(MissionDef.read_stock(reader, "inventory", data.items))
+	battle.bonds = _decode_bonds(reader, campaign.roster)
 	var heroes: Array[String] = []
 	for entry: Reader in reader.children("units"):
 		var unit := _decode_unit(entry, battle)

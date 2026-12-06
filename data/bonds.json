@@ -1,0 +1,70 @@
+{
+	"ranks": [
+		{"name": "C", "points": 20, "damage": 1},
+		{"name": "B", "points": 50, "damage": 1, "guard": 1},
+		{"name": "A", "points": 90, "damage": 2, "guard": 2}
+	],
+	"points": {"side_by_side": 3, "shared_kill": 2, "aid": 3},
+	"talks": {
+		"knight": {
+			"open": [
+				"Stay at my shoulder, {name}. Nothing gets past the two of us.",
+				"I used to fight alone and call it duty. It is easier with you there.",
+				"If the keep falls again, I want you beside me when we take it back."
+			],
+			"reply": [
+				"Then mind your shield arm, and I'll mind your back.",
+				"You carry too much on your own, {name}. Let me share it.",
+				"Beside you, then. Wherever that is."
+			]
+		},
+		"archer": {
+			"open": [
+				"I saw that last swing of yours, {name}. Too slow by half, but it landed.",
+				"I count the arrows I have left before every fight. I don't count yours. I trust you'll be there.",
+				"When this is over, come hunting with me. No armies, just the hills."
+			],
+			"reply": [
+				"Better slow and landed than quick and in the dirt.",
+				"Keep counting. I'll keep them off you while you do.",
+				"I'd like that. You can teach me to be quiet."
+			]
+		},
+		"rogue": {
+			"open": [
+				"You fight fair, {name}. That will get you killed. Watch how I do it.",
+				"I'm not used to people waiting for me. You waited. Why?",
+				"I've run from every company I joined. Not this one. Not while you're in it."
+			],
+			"reply": [
+				"I watched. I'm still going to fight fair.",
+				"Because you'd have done the same, even if you won't admit it.",
+				"Then stop looking for the door. We'll keep it closed together."
+			]
+		},
+		"cleric": {
+			"open": [
+				"Hold still, {name}. You've been bleeding since the ford and pretending you're not.",
+				"I pray for the whole company each night. Your name I say twice.",
+				"Whatever happens at the keep, you have been a blessing to me."
+			],
+			"reply": [
+				"It's a scratch. Fine, it's a deep scratch. Thank you.",
+				"Then I'd better give you less to pray about.",
+				"And you to me. Every one of us is standing because of you."
+			]
+		},
+		"mage": {
+			"open": [
+				"You stood very close when my spell went off, {name}. Brave, or just careless?",
+				"I've been reading about bonds of trust. Turns out they work better than any ward I know.",
+				"I used to think power was the only thing worth studying. I was wrong."
+			],
+			"reply": [
+				"Both. Mostly I trusted your aim.",
+				"Don't make a theory of it. Just keep fighting beside me.",
+				"Took you long enough. The rest of us knew from the start."
+			]
+		}
+	}
+}

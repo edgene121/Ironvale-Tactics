@@ -2,6 +2,7 @@ extends RefCounted
 ## The company's progress between battles.
 
 const Battle := preload("res://scripts/battle.gd")
+const Bonds := preload("res://scripts/bonds.gd")
 const Character := preload("res://scripts/character.gd")
 const Defs := preload("res://scripts/data/defs.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
@@ -23,6 +24,12 @@ class Report:
 	var recruits: Array[Character] = []
 	## Levels gained over the whole mission.
 	var advances: Array[Character.Advance] = []
+	## Bonds that reached a new rank.
+	var milestones: Array[Bonds.Milestone] = []
+	## Names of heroes now able to choose a promotion.
+	var promotable: Array[String] = []
+	## Set for a skirmish, which does not advance the campaign.
+	var skirmish := false
 
 
 var data: GameData
@@ -31,6 +38,7 @@ var roster: Array[Character] = []
 var progress := 0
 var gold := 0
 var inventory: Inventory
+var bonds: Bonds
 
 
 ## Begins a new campaign.
@@ -38,6 +46,7 @@ func _init(game_data: GameData) -> void:
 	data = game_data
 	gold = data.starting_gold
 	inventory = Inventory.new(data.starting_items)
+	bonds = Bonds.new(data.bond_rules)
 	for member in data.starting_party:
 		roster.append(member.clone())
 
@@ -54,11 +63,17 @@ func current_mission() -> MissionDef:
 ## A battle for the current mission. It works on copies, so abandoning or losing
 ## it leaves the company as it was.
 func create_battle() -> Battle:
+	return battle_for(current_mission())
+
+
+## A battle on `mission` for copies of the company, as many as it has room for.
+func battle_for(mission: MissionDef) -> Battle:
 	var party: Array[Character] = []
 	for member in roster:
 		party.append(member.clone())
-	var battle := build_battle(data, current_mission(), party)
+	var battle := build_battle(data, mission, party)
 	battle.inventory = inventory.clone()
+	battle.bonds = bonds.clone()
 	return battle
 
 
@@ -84,21 +99,7 @@ func finish(battle: Battle) -> Report:
 	var mission := current_mission()
 	if mission == null or battle.mission_id != mission.id or battle.winner() != Unit.Team.PLAYER:
 		return report
-	report.victory = true
-	# Fallen heroes are carried home and fight again.
-	# `battle` holds copies in roster order, so they replace the originals.
-	var company: Array[Character] = []
-	for unit in battle.units:
-		if unit.team != Unit.Team.PLAYER:
-			continue
-		if unit.is_alive():
-			unit.gain_experience(VICTORY_EXPERIENCE)
-		var advance := unit.character.advance_since(roster[company.size()].level)
-		if advance != null:
-			report.advances.append(advance)
-		company.append(unit.character)
-	roster = company
-	inventory = battle.inventory.clone()
+	_settle(battle, report)
 	report.items = mission.reward_items
 	for item: Defs.ItemDef in mission.reward_items:
 		inventory.add(item, mission.reward_items[item])
@@ -110,6 +111,60 @@ func finish(battle: Battle) -> Report:
 		report.recruits.append(joined)
 	progress += 1
 	return report
+
+
+## Settles a won skirmish: the company keeps what it learned and is paid, but
+## the campaign does not move on.
+func finish_skirmish(battle: Battle, mission: MissionDef) -> Report:
+	var report := Report.new()
+	report.skirmish = true
+	if battle.mission_id != mission.id or battle.winner() != Unit.Team.PLAYER:
+		return report
+	_settle(battle, report)
+	report.gold = mission.reward_gold
+	gold += mission.reward_gold
+	return report
+
+
+## Takes the heroes, stores and bonds of a won battle home. Fallen heroes are
+## carried back and fight again. `battle` holds copies of the first heroes of
+## the roster, in order, so they replace the originals.
+func _settle(battle: Battle, report: Report) -> void:
+	report.victory = true
+	var deployed := 0
+	for unit in battle.units:
+		if unit.team != Unit.Team.PLAYER:
+			continue
+		if unit.is_alive():
+			unit.gain_experience(VICTORY_EXPERIENCE)
+		var advance := unit.character.advance_since(roster[deployed].level)
+		if advance != null:
+			report.advances.append(advance)
+		roster[deployed] = unit.character
+		deployed += 1
+	inventory = battle.inventory.clone()
+	report.milestones = battle.bonds.milestones_since(bonds)
+	bonds = battle.bonds.clone()
+	for member in roster:
+		if member.can_promote():
+			report.promotable.append(member.name)
+
+
+## Turns `member` into the advanced class `into`. Equipment that comes with the
+## new class is put on; whatever it replaces, or the class cannot use, goes to
+## the stores.
+func promote(member: Character, into: Defs.ClassDef) -> bool:
+	if not member.promote(into):
+		return false
+	for slot: String in into.equipment:
+		if member.equipment.has(slot):
+			inventory.add(member.equipment[slot])
+		member.equipment[slot] = into.equipment[slot]
+	for slot: String in member.equipment.keys():
+		if not into.can_equip(member.equipment[slot]):
+			inventory.add(member.equipment[slot])
+			member.equipment.erase(slot)
+	return true
 
 
 ## Moves an item from the stores onto a hero, returning what it replaces there.

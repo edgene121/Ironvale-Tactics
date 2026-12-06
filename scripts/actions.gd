@@ -125,7 +125,7 @@ static func _resolve(
 	var unit := outcome.unit
 	match effect.kind:
 		"damage":
-			outcome.damage += damage_of(battle, actor, outcome, effect)
+			outcome.damage += damage_of(battle, actor, origin, outcome, effect)
 			outcome.kills = outcome.damage >= unit.hp
 			if outcome.kills:
 				outcome.inflicted.clear()
@@ -147,8 +147,11 @@ static func _resolve(
 					outcome.cleansed.append(condition.status)
 
 
-## Damage one damage effect deals to the target described by `outcome`.
-static func damage_of(battle: Battle, actor: Unit, outcome: Outcome, effect: Defs.EffectDef) -> int:
+## Damage one damage effect deals to the target described by `outcome`, when
+## `actor` strikes from `origin`. Bonded partners standing by help both sides.
+static func damage_of(
+	battle: Battle, actor: Unit, origin: Vector2i, outcome: Outcome, effect: Defs.EffectDef
+) -> int:
 	var target := outcome.unit
 	var power := effect.power
 	if effect.wounded_power > 0 and target.hp * 2 < target.max_hp:
@@ -156,10 +159,15 @@ static func damage_of(battle: Battle, actor: Unit, outcome: Outcome, effect: Def
 	var physical := effect.school == "physical"
 	var strength := actor.attack if physical else actor.magic
 	var protection := target.resistance
+	var strength_bonus := 0
 	if physical:
 		protection = target.defense + battle.grid.defense_at(outcome.cell)
+	var rules := battle.bonds.rules
+	if rules != null:
+		strength_bonus = rules.damage_bonus(battle.support_rank(actor, origin))
+		protection += rules.guard_bonus(battle.support_rank(target, outcome.cell))
 	@warning_ignore("integer_division")
-	return maxi(effect.bonus + strength * power / 100 - protection, 1)
+	return maxi(effect.bonus + strength * power / 100 + strength_bonus - protection, 1)
 
 
 ## Slides the target directly away from `origin` until something stops it.

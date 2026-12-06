@@ -18,6 +18,8 @@ const EXPOSURE_WEIGHT := 0.35
 ## Extra caution about a cell where the unit expects to die.
 const DEATH_PENALTY := 12.0
 const COVER_WEIGHT := 0.8
+## Value of standing beside a bonded partner, per rank.
+const SUPPORT_WEIGHT := 1.5
 
 
 class Plan:
@@ -123,6 +125,7 @@ static func _best_action(battle: Battle, unit: Unit, threat: ThreatMap) -> Plan:
 static func _position_score(battle: Battle, unit: Unit, cell: Vector2i, threat: ThreatMap) -> float:
 	var healing := mini(battle.grid.healing_at(cell), unit.max_hp - unit.hp)
 	var score := battle.grid.defense_at(cell) * COVER_WEIGHT + healing
+	score += battle.support_rank(unit, cell) * SUPPORT_WEIGHT
 	var danger := threat.expected_damage(unit, cell)
 	# The wounded think harder about where they stand.
 	var caution := unit.character.class_def.caution / 100.0 * (2.0 - float(unit.hp) / unit.max_hp)

@@ -4,7 +4,9 @@ const Campaign := preload("res://scripts/campaign/campaign.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
 const SaveGame := preload("res://scripts/campaign/save_game.gd")
 
+const Bonds := preload("res://tests/test_bonds.gd")
 const Items := preload("res://tests/test_items.gd")
+const Promotion := preload("res://tests/test_promotion.gd")
 
 ## Kept apart from real saves, and emptied after every test.
 const DIRECTORY := "user://test_saves"
@@ -166,3 +168,93 @@ func test_tampered_values_are_refused() -> void:
 		cases[expected].call(bad)
 		var loaded := store.decode(bad)
 		check(loaded.campaign == null and "\n".join(loaded.errors).contains(expected), "refuses: " + expected)
+
+
+## Ann can be promoted, and she and Bo have bond rules to grow under.
+static func growing_data() -> GameData:
+	var source := Promotion.promotion_data_source()
+	source["bonds"] = Bonds.bond_table()
+	source["missions"] = {
+		"one": {
+			"name": "One", "briefing": "", "map": ["......"], "deployment": [[0, 0], [1, 0]],
+			"enemies": [{"class": "fighter", "at": [5, 0]}], "objective": {"type": "rout"},
+		},
+	}
+	source["campaign"] = {
+		"party": [{"name": "Ann", "class": "fighter", "level": 6}, {"name": "Bo", "class": "caster"}],
+		"missions": ["one"],
+	}
+	return Fixtures.data(source)
+
+
+func test_promotions_and_bonds_survive_the_round_trip() -> void:
+	var own := growing_data()
+	var campaign := Campaign.new(own)
+	check(campaign.promote(campaign.roster[0], own.classes["champion"]), "promoted")
+	campaign.roster[0].level = 7
+	campaign.bonds.add("Ann", "Bo", 12)
+	campaign.bonds.hear(campaign.roster[0], campaign.roster[1])
+	var battle := campaign.create_battle()
+	battle.bonds.add("Ann", "Bo", 3)
+	var saved: Dictionary = JSON.parse_string(JSON.stringify(SaveGame.encode(campaign, battle)))
+	var loaded := SaveGame.new(own).decode(saved)
+	equal(loaded.errors, [] as Array[String], "reads back cleanly")
+	var ann := loaded.campaign.roster[0]
+	equal(ann.class_def.id, "champion", "advanced class")
+	equal(ann.promoted_at, 6, "level of promotion")
+	equal(ann.stat("hp"), campaign.roster[0].stat("hp"), "same stats")
+	equal(loaded.campaign.bonds.points("Ann", "Bo"), 10, "bond points, capped at the top rank")
+	equal(loaded.campaign.bonds.pair("Ann", "Bo").heard, 1, "talks heard")
+	equal(loaded.battle.bonds.points("Ann", "Bo"), 10, "the battle's own bonds")
+
+
+func test_saves_from_before_bonds_and_promotions_still_load() -> void:
+	var own := growing_data()
+	var old := {
+		"version": 1, "saved_at": 5,
+		"campaign": {
+			"progress": 0, "gold": 3, "inventory": {},
+			"roster": [
+				{"name": "Ann", "class": "fighter", "level": 6, "xp": 0, "equipment": {"weapon": "blade"}},
+				{"name": "Bo", "class": "caster", "level": 1, "xp": 0, "equipment": {"weapon": "blade"}},
+			],
+		},
+	}
+	var loaded := SaveGame.new(own).decode(old)
+	equal(loaded.errors, [] as Array[String], "accepted")
+	check(loaded.campaign.roster[0].can_promote(), "may now choose a promotion")
+	equal(loaded.campaign.bonds.pairs().size(), 0, "no bonds yet")
+	check(loaded.campaign.bonds.rules != null, "but they can grow")
+
+
+func test_tampered_promotions_and_bonds_are_refused() -> void:
+	var own := growing_data()
+	var campaign := Campaign.new(own)
+	campaign.promote(campaign.roster[0], own.classes["champion"])
+	campaign.bonds.add("Ann", "Bo", 6)
+	var good: Dictionary = JSON.parse_string(JSON.stringify(SaveGame.encode(campaign)))
+	var reader := SaveGame.new(own)
+	equal(reader.decode(good).errors.size(), 0, "the original is fine")
+	var cases := {
+		"'promoted_at' must be between": func(save: Dictionary) -> void:
+			save["campaign"]["roster"][0]["promoted_at"] = 2,
+		"unknown field 'promoted_at'": func(save: Dictionary) -> void:
+			save["campaign"]["roster"][1]["promoted_at"] = 6,
+		"must join two heroes": func(save: Dictionary) -> void:
+			save["campaign"]["bonds"][0]["pair"] = ["Ann", "Zed"],
+		"listed twice": func(save: Dictionary) -> void:
+			save["campaign"]["bonds"].append(save["campaign"]["bonds"][0].duplicate(true)),
+		"'heard' must be between": func(save: Dictionary) -> void:
+			save["campaign"]["bonds"][0]["heard"] = 2,
+	}
+	for expected: String in cases:
+		var bad := good.duplicate(true)
+		cases[expected].call(bad)
+		var loaded := reader.decode(bad)
+		check(loaded.campaign == null and "\n".join(loaded.errors).contains(expected), "refuses: " + expected)
+
+
+func test_skirmish_battles_are_not_saved() -> void:
+	var state := mid_battle()
+	state[1].mission_id = ""
+	check(not SaveGame.can_save(state[1]), "refused")

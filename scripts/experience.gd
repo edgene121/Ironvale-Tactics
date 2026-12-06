@@ -30,7 +30,7 @@ static func award_for(actor: Unit, outcomes: Array[Actions.Outcome]) -> int:
 			if outcome.kills:
 				kills += clampi(KILL + KILL_PER_LEVEL * gap, MINIMUM_KILL, KILL * 2)
 		elif outcome.unit != actor or outcome.heal > 0:
-			if _helped(outcome):
+			if helped(outcome):
 				base = SUPPORT
 		if base > 0:
 			useful += 1
@@ -40,7 +40,7 @@ static func award_for(actor: Unit, outcomes: Array[Actions.Outcome]) -> int:
 	return mini(best + EXTRA_TARGET * (useful - 1) + kills, MOST_PER_ACTION)
 
 
-static func _helped(outcome: Actions.Outcome) -> bool:
+static func helped(outcome: Actions.Outcome) -> bool:
 	return (
 		outcome.heal > 0
 		or outcome.sp > 0

@@ -29,7 +29,8 @@ static func threatened_by(battle: Battle, unit: Unit) -> Dictionary:
 	return cells
 
 
-## Damage `unit` should expect if it ended its turn on `cell`.
+## Damage `unit` should expect if it ended its turn on `cell`. Bond support is
+## judged from where each opponent stands now.
 func expected_damage(unit: Unit, cell: Vector2i) -> int:
 	var total := 0
 	for opponent: Unit in _reach:
@@ -39,5 +40,5 @@ func expected_damage(unit: Unit, cell: Vector2i) -> int:
 		var outcome := Actions.Outcome.new(unit, cell)
 		for effect in attack.effects:
 			if effect.kind == "damage":
-				total += Actions.damage_of(_battle, opponent, outcome, effect)
+				total += Actions.damage_of(_battle, opponent, opponent.cell, outcome, effect)
 	return total

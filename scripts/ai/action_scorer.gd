@@ -13,6 +13,8 @@ const KILL_VALUE := 20.0
 const FRIENDLY_FIRE_WEIGHT := 1.6
 const SP_WEIGHT := 0.8
 const PUSH_WEIGHT := 2.0
+## Worth of each bond rank a push takes away from the victim.
+const BOND_BREAK_WEIGHT := 2.5
 
 
 static func score(
@@ -102,5 +104,7 @@ static func _is_engaged(battle: Battle, unit: Unit, cell: Vector2i, threat: Thre
 static func _push_value(battle: Battle, outcome: Actions.Outcome) -> float:
 	if not outcome.pushed:
 		return 0.0
-	var lost_cover := battle.grid.defense_at(outcome.unit.cell) - battle.grid.defense_at(outcome.cell)
-	return 1.0 + lost_cover * PUSH_WEIGHT
+	var unit := outcome.unit
+	var lost_cover := battle.grid.defense_at(unit.cell) - battle.grid.defense_at(outcome.cell)
+	var lost_support := battle.support_rank(unit, unit.cell) - battle.support_rank(unit, outcome.cell)
+	return 1.0 + lost_cover * PUSH_WEIGHT + lost_support * BOND_BREAK_WEIGHT
