@@ -63,6 +63,18 @@ func _init(settings_path := "") -> void:
 		load_file()
 
 
+## Every preference as it was before the player changed anything.
+func reset_all() -> void:
+	ui_scale = 1.0
+	palette = "standard"
+	animation_speed = 1.0
+	text_size = 15
+	high_contrast = false
+	show_hints = true
+	confirm_end_turn = false
+	reset_keys()
+
+
 func reset_keys() -> void:
 	keys = DEFAULT_KEYS.duplicate()
 

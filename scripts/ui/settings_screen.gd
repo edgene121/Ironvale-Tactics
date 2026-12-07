@@ -33,6 +33,7 @@ func _ready() -> void:
 	var actions := UiKit.row()
 	UiKit.add_all(actions, [
 		UiKit.button("Default keys", restore_keys, "Puts every command back on its usual key"),
+		UiKit.button("All defaults", restore_all, "Puts every setting back as it was"),
 		UiKit.button("Back", go.bind(return_to)),
 	])
 	content.add_child(actions)
@@ -155,6 +156,12 @@ func choose_palette(id: String) -> void:
 func start_rebinding(action: String) -> void:
 	rebinding = action
 	refresh()
+
+
+func restore_all() -> void:
+	rebinding = ""
+	session.settings.reset_all()
+	_changed()
 
 
 func restore_keys() -> void:

@@ -153,3 +153,17 @@ func test_asking_before_ending_a_turn_is_kept() -> void:
 	check(Settings.new(PATH).confirm_end_turn, "kept")
 	settings.apply_dict({"confirm_end_turn": 1})
 	check(not settings.confirm_end_turn, "only true turns it on")
+
+
+func test_every_setting_goes_back_to_its_default() -> void:
+	var settings := Settings.new()
+	var usual := settings.to_dict()
+	settings.ui_scale = 1.5
+	settings.palette = "protanopia"
+	settings.text_size = 21
+	settings.high_contrast = true
+	settings.show_hints = false
+	settings.confirm_end_turn = true
+	settings.bind("wait", KEY_Q)
+	settings.reset_all()
+	equal(settings.to_dict(), usual, "all as they were")

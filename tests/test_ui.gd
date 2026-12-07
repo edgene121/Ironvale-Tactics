@@ -703,6 +703,8 @@ func test_the_hall_of_heroes_shows_deeds_and_achievements() -> void:
 	await press("Close")
 	var text := labels(main.screen)
 	check(text.contains("Aldric") and text.contains("Foes felled"), "the heroes and their figures")
+	check(text.contains("Medals") and text.contains("0 gold of 1 won"), "the medals of the missions won")
+	check(text.contains("Foes struck down, ever"), "and the foes felled")
 	check(text.contains("Slayer  (7/25)"), "open achievements show how far along they are")
 	check(main.session.profile.has("first_blood"), "kept in the profile")
 	await press("Back")

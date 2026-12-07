@@ -3,8 +3,12 @@ extends "res://scripts/ui/screen.gd"
 ## the achievements earned across all of them.
 
 const Hall := preload("res://scripts/campaign/hall.gd")
+const Medals := preload("res://scripts/campaign/medals.gd")
+const Rehearsal := preload("res://scripts/campaign/rehearsal.gd")
 
 const STAT_WIDTH := 86
+## Kinds of foe listed under those struck down.
+const FOES_SHOWN := 8
 
 ## The screen to go back to.
 var return_to: String
@@ -66,6 +70,8 @@ func _heroes() -> Control:
 			table.add_child(UiKit.label(str(hall.stat(hero, stat_name)), UiKit.GOOD if best else UiKit.TEXT))
 	list.add_child(table)
 	list.add_child(UiKit.paragraph("Green marks the hero who leads the company in that figure.", UiKit.MUTED, UiKit.SMALL_SIZE))
+	list.add_child(_medals(campaign))
+	list.add_child(_foes_felled())
 	return list
 
 
@@ -87,4 +93,34 @@ func _achievements() -> Control:
 				line += "  (%d/%d)" % [at.x, at.y]
 		list.add_child(UiKit.label(line, UiKit.GOOD if done else UiKit.TEXT))
 		list.add_child(UiKit.paragraph(found.description, UiKit.MUTED, UiKit.SMALL_SIZE))
+	return list
+
+
+## The best medal of each mission the open campaign has won.
+func _medals(campaign: Variant) -> Control:
+	var list := UiKit.column(4)
+	list.add_child(UiKit.label("Medals", UiKit.ACCENT))
+	var won := Rehearsal.missions_won(campaign)
+	if won.is_empty():
+		list.add_child(UiKit.paragraph("No mission has been won yet.", UiKit.MUTED, UiKit.SMALL_SIZE))
+	for mission in won:
+		var medal: int = campaign.medals.get(mission.id, Medals.NONE)
+		var shown := Medals.NAMES[medal] if medal != Medals.NONE else "none"
+		list.add_child(UiKit.label("%s: %s" % [mission.name, shown], UiKit.GOOD if medal == Medals.GOLD else UiKit.TEXT))
+	list.add_child(UiKit.paragraph("%d gold of %d won" % [Medals.count(campaign.medals), won.size()], UiKit.MUTED, UiKit.SMALL_SIZE))
+	return list
+
+
+## The kinds of foe struck down most often, across every campaign.
+func _foes_felled() -> Control:
+	var list := UiKit.column(4)
+	list.add_child(UiKit.label("Foes struck down, ever", UiKit.ACCENT))
+	var felled: Dictionary = session.profile.codex.felled
+	var kinds := felled.keys()
+	kinds.sort_custom(func(a: String, b: String) -> bool: return felled[a] > felled[b] or (felled[a] == felled[b] and a < b))
+	for class_id: String in kinds.slice(0, FOES_SHOWN):
+		var known: Variant = session.data.classes.get(class_id)
+		list.add_child(UiKit.label("%s: %d" % [known.name if known != null else class_id, felled[class_id]]))
+	if kinds.is_empty():
+		list.add_child(UiKit.paragraph("None yet.", UiKit.MUTED, UiKit.SMALL_SIZE))
 	return list
