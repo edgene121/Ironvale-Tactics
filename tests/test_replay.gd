@@ -153,3 +153,23 @@ func test_standings_rank_by_score() -> void:
 	var names := record.standings(PLAYER).map(func(entry: Variant) -> String: return entry.name)
 	equal(names, ["Bo", "Ann"], "a kill outweighs ten damage")
 	equal(record.most_valuable(ENEMY).name, "Cy", "the enemy has its own")
+
+
+func test_a_battle_is_rewound_to_an_earlier_order() -> void:
+	var battle := Fixtures.duel(PackedStringArray(["......."]), Vector2i(6, 0))
+	var hero := battle.units[0]
+	battle.move(hero, Vector2i(1, 0))
+	battle.wait(hero)
+	var mark := battle.record.commands.size()
+	var hp_then := battle.units[1].hp
+	battle.end_turn()
+	battle.end_turn()
+	battle.move(hero, Vector2i(2, 0))
+	var again := Replay.rewind(battle.record, mark)
+	check(again != null and again != battle, "a fresh battle")
+	equal(again.units[0].cell, Vector2i(1, 0), "where the hero stood then")
+	equal(again.units[1].hp, hp_then, "the foe as it was")
+	equal(again.turn, 1, "the same turn")
+	equal(again.record.commands.size(), mark, "with the orders up to there")
+	check(again.units[0].has_acted, "and who had acted")
+	check(Replay.rewind(BattleLog.new(), 0) == null, "nothing to rewind without orders")

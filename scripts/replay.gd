@@ -101,3 +101,16 @@ static func action_for(target: Battle, unit: Unit, id: String) -> Defs.ActionDef
 		if action.id == id:
 			return action
 	return null
+
+
+## The battle of `recorded` as it stood after its first `orders` orders, played
+## again from the start, with a record of its own up to there; null when no
+## order was given or the record does not play back.
+static func rewind(recorded: BattleLog, orders: int) -> Battle:
+	if recorded.start == null:
+		return null
+	var again: Battle = recorded.start.snapshot()
+	for command in recorded.commands.slice(0, orders):
+		if not apply(again, command):
+			return null
+	return again

@@ -479,8 +479,11 @@ func test_an_ironman_campaign_cannot_be_saved_or_retried() -> void:
 	check(main.session.campaign.is_ironman(), "ironman chosen from the title")
 	await press("Begin mission")
 	var screen: BattleScreen = main.screen
+	screen.click(screen.battle.units[0].cell)
+	screen.wait_selected()
+	check(not screen.can_rewind(), "a turn cannot be taken back")
 	await press("Menu")
-	for text in ["Save game", "Load game", "Restart mission"]:
+	for text in ["Save game", "Load game", "Rewind turn", "Restart mission"]:
 		var found := buttons(screen.modal).filter(func(button: Button) -> bool: return button.text == text)
 		check(found.size() == 1 and found[0].disabled, "%s is shut" % text)
 	await press("Resume")
@@ -865,3 +868,27 @@ func test_the_company_is_arranged_before_the_first_order() -> void:
 	await mouse(first.cell)
 	await key(KEY_W)
 	check(not screen._arrange_button.visible, "gone once an order is given")
+
+
+func test_a_turn_is_rewound_from_the_pause_menu() -> void:
+	var screen: BattleScreen = await start_battle()
+	var hero := screen.battle.units[0]
+	var start := hero.cell
+	await mouse(start)
+	await key(KEY_W)
+	await key(KEY_SPACE)
+	play_enemy_turn()
+	var standing := hero.cell
+	var mark := screen.battle.record.commands.size()
+	screen.open_menu()
+	check(buttons(screen.modal).any(func(button: Button) -> bool: return button.text == "Rewind turn" and button.disabled),
+		"nothing to take back yet")
+	screen.close_dialog()
+	await mouse(standing)
+	await mouse(standing + Vector2i.RIGHT)
+	await key(KEY_BACKSPACE)
+	var rewound: BattleScreen = main.screen
+	check(rewound != screen, "a fresh battle screen")
+	equal(rewound.battle.units[0].cell, standing, "the hero is back where the turn began")
+	equal(rewound.battle.turn, 2, "on the same turn")
+	equal(rewound.battle.record.commands.size(), mark, "with the earlier orders kept")

@@ -8,6 +8,7 @@ const Campaign := preload("res://scripts/campaign/campaign.gd")
 const Defs := preload("res://scripts/data/defs.gd")
 const Describe := preload("res://scripts/ui/describe.gd")
 const Hints := preload("res://scripts/campaign/hints.gd")
+const Replay := preload("res://scripts/replay.gd")
 const Settings := preload("res://scripts/settings.gd")
 const EnemyAI := preload("res://scripts/enemy_ai.gd")
 const HelpDialog := preload("res://scripts/ui/help_dialog.gd")
@@ -45,6 +46,8 @@ var _note: Label
 ## Set while the company is being arranged on its starting cells.
 var deploying := false
 var _arrange_button: Button
+## Orders given before the heroes' current turn began, which a rewind keeps.
+var turn_mark := 0
 
 
 func _init(game_session: Session, shown: Battle) -> void:
@@ -308,6 +311,7 @@ func _resume_battle() -> void:
 		refresh()
 		return
 	phase = Phase.PLAYER
+	turn_mark = battle.record.commands.size()
 	if _ready_heroes().is_empty():
 		# Everyone is stunned.
 		end_turn()
@@ -368,6 +372,8 @@ func open_menu() -> void:
 	var save := UiKit.button("Save game", open_save_dialog.bind(battle))
 	var by_hand := session.allows_manual_saves()
 	save.disabled = not session.saves.can_save(battle) or not by_hand
+	var rewind := UiKit.button("Rewind turn", rewind_turn, "Back to the start of this turn")
+	rewind.disabled = not can_rewind()
 	var restart := UiKit.button("Restart mission", ask_restart)
 	restart.disabled = phase == Phase.DONE or not by_hand
 	var load := UiKit.button("Load game", open_load_dialog)
@@ -377,11 +383,30 @@ func open_menu() -> void:
 		load,
 		UiKit.button("Turn log", func() -> void: open(TurnLogDialog.new(battle.record))),
 		UiKit.button("How to play", func() -> void: open(HelpDialog.new())),
+		rewind,
 		restart,
 		UiKit.button("Main menu", _ask_quit),
 	])
 	dialog.add_button("Resume", dialog.close)
 	open(dialog)
+
+
+## Whether the heroes' turn can be taken back: by hand, when an order was
+## given in it, and not in ironman.
+func can_rewind() -> bool:
+	return phase == Phase.PLAYER and session.allows_manual_saves() and battle.record.start != null \
+		and battle.record.commands.size() > turn_mark
+
+
+## Plays the battle again up to the start of this turn and carries on from there.
+func rewind_turn() -> void:
+	if not can_rewind():
+		return
+	var again := Replay.rewind(battle.record, turn_mark)
+	if again == null:
+		notify("Cannot rewind", "The turn could not be played back.")
+		return
+	go("battle", again)
 
 
 func ask_restart() -> void:
@@ -429,6 +454,11 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			move_cursor(Vector2i.LEFT)
 		"cursor_right":
 			move_cursor(Vector2i.RIGHT)
+		"rewind":
+			# The screen is replaced, so the key is dealt with first.
+			get_viewport().set_input_as_handled()
+			rewind_turn()
+			return
 		"restart":
 			ask_restart()
 		"next_hero":
