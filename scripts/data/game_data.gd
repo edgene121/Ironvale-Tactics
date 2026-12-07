@@ -1,6 +1,7 @@
 extends RefCounted
 ## Loads every definition table and reports all problems found in them.
 
+const AchievementDef := preload("res://scripts/data/achievement_def.gd")
 const Character := preload("res://scripts/character.gd")
 const Defs := preload("res://scripts/data/defs.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
@@ -18,7 +19,7 @@ const DIRECTORY := "res://data"
 const DEFAULT_DIFFICULTY := "normal"
 const TABLES: Array[String] = [
 	"terrain", "weather", "statuses", "skills", "items", "classes", "bonds", "skirmish", "camp",
-	"difficulty", "commanders", "objects", "talents", "dialogue",
+	"difficulty", "commanders", "objects", "talents", "dialogue", "achievements",
 ]
 
 ## Null when the tables given had none, as in tests that do not need them.
@@ -28,6 +29,8 @@ var camp_rules: CampRules
 var object_rules: ObjectRules
 var talent_rules: TalentRules
 var dialogue: DialogueDef
+## Id -> AchievementDef, in the order listed.
+var achievements := {}
 var terrain := {}
 ## Weather id -> WeatherDef.
 var weather := {}
@@ -103,7 +106,18 @@ func load_tables(tables: Dictionary) -> bool:
 	if tables.has("dialogue"):
 		dialogue = DialogueDef.new(Reader.new(tables["dialogue"], "dialogue", errors), bond_rules)
 		_check_dialogue()
+	_parse(tables, "achievements", achievements, AchievementDef.new)
+	for found: AchievementDef in achievements.values():
+		if found.ending != "" and route.ending(found.ending) == null:
+			errors.append("achievements.%s: the campaign has no ending '%s'" % [found.id, found.ending])
 	return errors.is_empty()
+
+
+## The achievements in the order listed.
+func achievement_list() -> Array[AchievementDef]:
+	var result: Array[AchievementDef] = []
+	result.assign(achievements.values())
+	return result
 
 
 ## Every hero who could ever join the company, by name.

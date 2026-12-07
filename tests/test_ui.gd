@@ -667,3 +667,27 @@ func test_a_map_is_drawn_saved_and_fought_on() -> void:
 	await press("Fight")
 	check(main.screen is BattleScreen, "and it can be fought")
 	equal(main.screen.battle.objects.size(), 1, "with its chest")
+
+
+func test_the_hall_of_heroes_shows_deeds_and_achievements() -> void:
+	await launch()
+	await press("Hall of heroes")
+	check(labels(main.screen).contains("Their deeds will be recorded here"), "an empty hall without a campaign")
+	await press("Back")
+	await new_campaign()
+	var campaign: Variant = main.session.campaign
+	campaign.hall.restore("Aldric", {"kills": 7, "battles": 3, "victories": 3})
+	campaign.hall.restore("Brenna", {"kills": 2, "battles": 3, "victories": 3})
+	campaign.progress = 1
+	campaign.taken.assign(["ford"])
+	main.show_screen("campaign")
+	await settle()
+	await press("Hall of heroes")
+	check(main.screen.modal != null and labels(main.screen.modal).contains("First Victory"), "achievements earned since are announced")
+	await press("Close")
+	var text := labels(main.screen)
+	check(text.contains("Aldric") and text.contains("Foes felled"), "the heroes and their figures")
+	check(text.contains("Slayer  (7/25)"), "open achievements show how far along they are")
+	check(main.session.profile.has("first_blood"), "kept in the profile")
+	await press("Back")
+	check(main.screen is CampaignScreen, "back to the campaign")

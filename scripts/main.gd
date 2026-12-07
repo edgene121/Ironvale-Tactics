@@ -6,6 +6,7 @@ const CampScreen := preload("res://scripts/ui/camp_screen.gd")
 const CampaignScreen := preload("res://scripts/ui/campaign_screen.gd")
 const CompanyScreen := preload("res://scripts/ui/company_screen.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
+const HallScreen := preload("res://scripts/ui/hall_screen.gd")
 const MapEditorScreen := preload("res://scripts/ui/map_editor_screen.gd")
 const ReplayScreen := preload("res://scripts/ui/replay_screen.gd")
 const ResultScreen := preload("res://scripts/ui/result_screen.gd")
@@ -62,6 +63,8 @@ func show_screen(destination: String, payload: Variant = null) -> void:
 			next = SkirmishScreen.new(session, payload)
 		"editor":
 			next = MapEditorScreen.new(session, payload)
+		"hall":
+			next = HallScreen.new(session, payload)
 		"quit":
 			get_tree().quit()
 			return

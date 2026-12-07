@@ -39,6 +39,7 @@ func _ready() -> void:
 		_bonds_button(),
 		_talk_button(),
 		UiKit.button("Skirmish", go.bind("skirmish", "campaign")),
+		UiKit.button("Hall of heroes", go.bind("hall", "campaign")),
 		_by_hand(UiKit.button("Save game", open_save_dialog)),
 		_by_hand(UiKit.button("Load game", open_load_dialog)),
 		UiKit.button("Main menu", go.bind("title")),

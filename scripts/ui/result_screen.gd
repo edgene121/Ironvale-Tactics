@@ -50,6 +50,8 @@ func _ready() -> void:
 			session.campaign = null
 			go("title")
 		))
+	for earned: Variant in report.achievements:
+		summary.add_child(UiKit.paragraph("Achievement: %s - %s" % [earned.name, earned.description], UiKit.ACCENT))
 	if report.record != null:
 		_describe_battle(summary)
 		if report.record.start != null:

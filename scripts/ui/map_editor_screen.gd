@@ -113,7 +113,9 @@ func save_map() -> void:
 	if session.maps.save(map) != OK:
 		notify("Not saved", "The map could not be written.")
 		return
-	notify("Saved", "'%s' is in the skirmish menu." % map.name)
+	var earned := session.check_achievements()
+	var news := "" if earned.is_empty() else "\nAchievement: " + earned[0].name
+	notify("Saved", "'%s' is in the skirmish menu.%s" % [map.name, news])
 
 
 ## Shows the map as a line of text, and puts it on the clipboard where there is one.

@@ -9,6 +9,7 @@ const Defs := preload("res://scripts/data/defs.gd")
 const DialogueDef := preload("res://scripts/data/dialogue_def.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
+const Hall := preload("res://scripts/campaign/hall.gd")
 const Inventory := preload("res://scripts/inventory.gd")
 const MissionEvents := preload("res://scripts/mission_events.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
@@ -44,6 +45,8 @@ class Report:
 	var skirmish := false
 	## How the battle went, for its report and replay; set by the session.
 	var record: BattleLog
+	## Achievements the battle earned (AchievementDefs); set by the session.
+	var achievements: Array = []
 
 
 var data: GameData
@@ -66,6 +69,8 @@ var mode: Defs.DifficultyDef
 var ending_id := ""
 ## Conversation id -> the choices made in it, for every scripted talk heard.
 var talks := {}
+## What each hero has done over all their battles.
+var hall := Hall.new()
 
 
 ## Begins a new campaign, at the usual difficulty unless another is given.
@@ -275,6 +280,7 @@ func finish(battle: Battle) -> Report:
 	var mission := current_mission()
 	if mission == null or battle.mission_id != mission.id:
 		return report
+	_enter_in_hall(battle)
 	if battle.winner() != Unit.Team.PLAYER:
 		_bury(battle, report)
 		return report
@@ -305,6 +311,7 @@ func finish_skirmish(battle: Battle, mission: MissionDef) -> Report:
 	report.skirmish = true
 	if battle.mission_id != mission.id:
 		return report
+	_enter_in_hall(battle)
 	if battle.winner() != Unit.Team.PLAYER:
 		_bury(battle, report)
 		return report
@@ -312,6 +319,17 @@ func finish_skirmish(battle: Battle, mission: MissionDef) -> Report:
 	report.gold = mission.reward_gold + battle.found_gold
 	gold += report.gold
 	return report
+
+
+## A decided battle goes into the hall of heroes, won or lost.
+func _enter_in_hall(battle: Battle) -> void:
+	if battle.winner() == Objective.UNDECIDED:
+		return
+	var heroes: Array[String] = []
+	for unit in battle.units:
+		if unit.team == Unit.Team.PLAYER and unit.summoner == null:
+			heroes.append(unit.name)
+	hall.add_battle(battle.record, battle.winner() == Unit.Team.PLAYER, Unit.Team.PLAYER, heroes)
 
 
 ## Takes the heroes, stores and bonds of a won battle home. Fallen heroes are

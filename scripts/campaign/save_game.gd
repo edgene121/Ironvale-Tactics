@@ -8,6 +8,7 @@ const Bonds := preload("res://scripts/bonds.gd")
 const Campaign := preload("res://scripts/campaign/campaign.gd")
 const Character := preload("res://scripts/character.gd")
 const Field := preload("res://scripts/field.gd")
+const Hall := preload("res://scripts/campaign/hall.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
 const Inventory := preload("res://scripts/inventory.gd")
 const MapObject := preload("res://scripts/map_object.gd")
@@ -20,8 +21,9 @@ const Unit := preload("res://scripts/unit.gd")
 ## events that have happened. Version 4 adds the state of the map's objects,
 ## the gold found in chests and what foes have carried off. Version 5 records
 ## the ending a finished campaign reached. Version 6 adds heroes' talents, and
-## version 7 the choices made in camp conversations.
-const VERSION := 7
+## version 7 the choices made in camp conversations, and version 8 the hall
+## of heroes.
+const VERSION := 8
 const AUTOSAVE := "auto"
 const MANUAL_SLOTS: Array[String] = ["1", "2", "3"]
 const DEFAULT_DIRECTORY := "user://saves"
@@ -128,6 +130,7 @@ static func encode(campaign: Campaign, battle: Battle = null) -> Dictionary:
 			"mode": campaign.mode.id if campaign.mode != null else "",
 			"ending": campaign.ending_id,
 			"talks": campaign.talks,
+			"hall": campaign.hall.records,
 		},
 	}
 	if battle != null:
@@ -361,9 +364,24 @@ func _decode_campaign(reader: Reader) -> Campaign:
 		if data.camp_rules == null or data.camp_rules.mercenary(hire_name) == null:
 			reader.error("nobody called '%s' is for hire" % hire_name)
 	_decode_talks(reader, campaign)
+	_decode_hall(reader, campaign)
 	_decode_ending(reader, campaign)
 	reader.finish()
 	return campaign
+
+
+## The hall may name heroes lost for good, so any name is accepted, but every
+## figure must be a count. Saves from before version 8 start with an empty hall.
+func _decode_hall(reader: Reader, campaign: Campaign) -> void:
+	var halls := reader.child("hall", {}) as Reader
+	for hero in halls.keys():
+		var figures := halls.child(hero) as Reader
+		var saved := {}
+		for stat_name in Hall.STATS:
+			saved[stat_name] = _bounded(figures, stat_name, 0, 100_000_000) if figures.has(stat_name) else 0
+		figures.finish()
+		campaign.hall.restore(hero, saved)
+	halls.finish()
 
 
 ## Each conversation heard is replayed with the choices saved, which must
