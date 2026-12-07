@@ -51,6 +51,8 @@ var show_everything := false
 var team_colors: Array = [Color("3d7bd9"), Color("c4453c")]
 ## How many times as fast as usual floating numbers rise.
 var speed := 1.0
+## Rings every unit in white, so it stands out from any ground.
+var high_contrast := false
 ## Mark kind -> cells to tint.
 var marks := {}
 var _floaters: Array[Floater] = []
@@ -237,6 +239,8 @@ func _draw_unit(unit: Unit) -> void:
 			]), color.lightened(0.35))
 	elif unit.mounted:
 		draw_rect(Rect2(center + Vector2(-tile * 0.42, tile * 0.08), Vector2(tile * 0.84, tile * 0.16)), color.darkened(0.3))
+	if high_contrast:
+		draw_circle(center, tile * 0.35, Color.WHITE)
 	draw_circle(center, tile * 0.32, color)
 	# Foes also carry a notch at the top, so the sides never rest on colour alone.
 	if unit.team != Unit.Team.PLAYER:

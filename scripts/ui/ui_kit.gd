@@ -15,26 +15,32 @@ const HEADING_SIZE := 22
 const SMALL_SIZE := 13
 
 
-static func theme() -> Theme:
+## The interface's look. `font_size` is the size of ordinary text; with
+## `high_contrast`, frames and buttons get bright edges and disabled buttons
+## stay legible.
+static func theme(font_size := 15, high_contrast := false) -> Theme:
 	var result := Theme.new()
-	result.default_font_size = 15
+	result.default_font_size = font_size
+	var edge := Color.WHITE if high_contrast else PANEL_EDGE
+	var button_edge := ACCENT if high_contrast else Color("4c5d80")
+	var width := 2 if high_contrast else 1
 	result.set_color("font_color", "Label", TEXT)
-	result.set_stylebox("panel", "PanelContainer", _box(PANEL, PANEL_EDGE, 12))
-	result.set_stylebox("normal", "Button", _box(Color("33405a"), Color("4c5d80"), 7))
-	result.set_stylebox("hover", "Button", _box(Color("41527a"), ACCENT, 7))
-	result.set_stylebox("pressed", "Button", _box(Color("293348"), ACCENT, 7))
-	result.set_stylebox("disabled", "Button", _box(Color("272c36"), Color("333a47"), 7))
-	result.set_color("font_color", "Button", TEXT)
+	result.set_stylebox("panel", "PanelContainer", _box(PANEL, edge, 12, width))
+	result.set_stylebox("normal", "Button", _box(Color("33405a"), button_edge, 7, width))
+	result.set_stylebox("hover", "Button", _box(Color("41527a"), Color.WHITE if high_contrast else ACCENT, 7, width))
+	result.set_stylebox("pressed", "Button", _box(Color("293348"), ACCENT, 7, width))
+	result.set_stylebox("disabled", "Button", _box(Color("272c36"), Color("6a7385") if high_contrast else Color("333a47"), 7, width))
+	result.set_color("font_color", "Button", Color.WHITE if high_contrast else TEXT)
 	result.set_color("font_hover_color", "Button", Color.WHITE)
-	result.set_color("font_disabled_color", "Button", Color("69707d"))
+	result.set_color("font_disabled_color", "Button", Color("a9b0bd") if high_contrast else Color("69707d"))
 	return result
 
 
-static func _box(fill: Color, edge: Color, padding: int) -> StyleBoxFlat:
+static func _box(fill: Color, edge: Color, padding: int, width := 1) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
 	box.bg_color = fill
 	box.border_color = edge
-	box.set_border_width_all(1)
+	box.set_border_width_all(width)
 	box.set_corner_radius_all(5)
 	box.set_content_margin_all(padding)
 	return box

@@ -25,6 +25,7 @@ func board_for(shown: RefCounted) -> BoardView:
 	var board := BoardView.new(shown)
 	board.team_colors = session.settings.team_colors()
 	board.speed = session.settings.animation_speed
+	board.high_contrast = session.settings.high_contrast
 	return board
 
 

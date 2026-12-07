@@ -114,3 +114,32 @@ func test_a_damaged_file_gives_the_defaults() -> void:
 	var settings := Settings.new(PATH)
 	equal(settings.ui_scale, 1.0, "full size")
 	equal(settings.keys, Settings.DEFAULT_KEYS, "the usual keys")
+
+
+func test_text_size_and_contrast_are_kept() -> void:
+	var settings := Settings.new(PATH)
+	equal(settings.text_size, 15, "the usual size")
+	check(not settings.high_contrast, "ordinary contrast")
+	settings.text_size = 21
+	settings.high_contrast = true
+	settings.save()
+	var loaded := Settings.new(PATH)
+	equal(loaded.text_size, 21, "the larger text")
+	check(loaded.high_contrast, "high contrast")
+	loaded.apply_dict({"text_size": 30, "high_contrast": "yes"})
+	equal(loaded.text_size, 21, "the nearest size on offer")
+	check(not loaded.high_contrast, "only true turns contrast on")
+
+
+func test_the_theme_follows_text_size_and_contrast() -> void:
+	var UiKit := preload("res://scripts/ui/ui_kit.gd")
+	var usual := UiKit.theme()
+	var large := UiKit.theme(21, true)
+	equal(usual.default_font_size, 15, "ordinary text")
+	equal(large.default_font_size, 21, "larger text")
+	var plain: StyleBoxFlat = usual.get_stylebox("panel", "PanelContainer")
+	var bright: StyleBoxFlat = large.get_stylebox("panel", "PanelContainer")
+	check(bright.border_width_left > plain.border_width_left, "thicker edges")
+	equal(bright.border_color, Color.WHITE, "in white")
+	check(large.get_color("font_disabled_color", "Button").get_luminance()
+		> usual.get_color("font_disabled_color", "Button").get_luminance(), "disabled buttons stay readable")

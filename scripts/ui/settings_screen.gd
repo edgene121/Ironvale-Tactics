@@ -1,6 +1,7 @@
 extends "res://scripts/ui/screen.gd"
-## The player's preferences: interface scale, team colours, animation speed and
-## the keys of the battle commands. Every change is saved at once.
+## The player's preferences: interface scale, text size, contrast, team
+## colours, animation speed and the keys of the battle commands. Every change is
+## saved at once.
 
 const Settings := preload("res://scripts/settings.gd")
 
@@ -45,6 +46,14 @@ func refresh() -> void:
 		func(value: float) -> String: return "%d%%" % roundi(value * 100)))
 	_body.add_child(_choices("Animation speed", Settings.SPEEDS, settings.animation_speed, choose_speed,
 		func(value: float) -> String: return "x%s" % str(value)))
+	_body.add_child(_choices("Text size", Settings.TEXT_SIZES, settings.text_size, choose_text_size,
+		func(value: int) -> String: return "%d pt" % value))
+	var contrast := UiKit.row()
+	var caption := UiKit.label("High contrast", UiKit.ACCENT)
+	caption.custom_minimum_size.x = ACTION_WIDTH
+	UiKit.add_all(contrast, [caption, UiKit.button("On" if settings.high_contrast else "Off", toggle_contrast,
+		"Bright edges on frames, buttons and units")])
+	_body.add_child(contrast)
 	_body.add_child(UiKit.label("Team colours", UiKit.ACCENT))
 	for id: String in Settings.PALETTES:
 		var entry := UiKit.row()
@@ -89,10 +98,10 @@ func _choices(title: String, options: Array, current: float, action: Callable, t
 	var caption := UiKit.label(title, UiKit.ACCENT)
 	caption.custom_minimum_size.x = ACTION_WIDTH
 	entry.add_child(caption)
-	for option: float in options:
+	for option: Variant in options:
 		var pick := UiKit.button(text.call(option), action.bind(option))
 		pick.custom_minimum_size.x = CHOICE_WIDTH
-		pick.disabled = is_equal_approx(option, current)
+		pick.disabled = is_equal_approx(float(option), current)
 		entry.add_child(pick)
 	return entry
 
@@ -104,6 +113,16 @@ func choose_scale(value: float) -> void:
 
 func choose_speed(value: float) -> void:
 	session.settings.animation_speed = value
+	_changed()
+
+
+func choose_text_size(value: int) -> void:
+	session.settings.text_size = value
+	_changed()
+
+
+func toggle_contrast() -> void:
+	session.settings.high_contrast = not session.settings.high_contrast
 	_changed()
 
 

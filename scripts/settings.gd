@@ -1,8 +1,11 @@
 extends RefCounted
-## The player's preferences: interface scale, team colours that stay apart
-## for colour-blind players, how fast things move, and which key does what.
+## The player's preferences: interface scale, text size, high contrast, team
+## colours that stay apart for colour-blind players, how fast things move, and
+## which key does what.
 ## Kept in a small file beside the saves.
 
+## Sizes of ordinary text on offer, in points.
+const TEXT_SIZES: Array[int] = [13, 15, 18, 21]
 ## Interface scales on offer.
 const SCALES: Array[float] = [0.75, 0.9, 1.0, 1.25, 1.5]
 ## Animation speeds on offer: enemy moves and floating numbers run this many
@@ -40,6 +43,9 @@ var path: String
 var ui_scale := 1.0
 var palette := "standard"
 var animation_speed := 1.0
+var text_size := 15
+## Bright edges on frames, buttons and the units on the board.
+var high_contrast := false
 ## Action -> Key.
 var keys := {}
 
@@ -90,10 +96,10 @@ static func key_name(key: Key) -> String:
 
 ## Picks the nearest of `options` to `value`.
 static func nearest(options: Array, value: float) -> float:
-	var best: float = options[0]
-	for option: float in options:
-		if absf(option - value) < absf(best - value):
-			best = option
+	var best := float(options[0])
+	for option: Variant in options:
+		if absf(float(option) - value) < absf(best - value):
+			best = float(option)
 	return best
 
 
@@ -101,7 +107,10 @@ func to_dict() -> Dictionary:
 	var bound := {}
 	for action: String in keys:
 		bound[action] = key_name(keys[action])
-	return {"ui_scale": ui_scale, "palette": palette, "animation_speed": animation_speed, "keys": bound}
+	return {
+		"ui_scale": ui_scale, "palette": palette, "animation_speed": animation_speed, "text_size": text_size,
+		"high_contrast": high_contrast, "keys": bound,
+	}
 
 
 ## Takes what it can from `saved`, keeping the defaults for anything missing,
@@ -109,6 +118,9 @@ func to_dict() -> Dictionary:
 func apply_dict(saved: Dictionary) -> void:
 	ui_scale = nearest(SCALES, float(saved.get("ui_scale", 1.0)))
 	animation_speed = nearest(SPEEDS, float(saved.get("animation_speed", 1.0)))
+	text_size = int(nearest(TEXT_SIZES, float(saved.get("text_size", 15))))
+	var contrast: Variant = saved.get("high_contrast", false)
+	high_contrast = contrast is bool and contrast
 	var chosen: Variant = saved.get("palette", "standard")
 	palette = chosen if chosen is String and PALETTES.has(chosen) else "standard"
 	reset_keys()

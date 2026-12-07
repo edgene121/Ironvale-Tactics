@@ -43,9 +43,10 @@ func _ready() -> void:
 	show_screen("title")
 
 
-## Sizes the whole interface by the player's chosen scale.
+## Sizes the whole interface and its text by the player's choices.
 func apply_settings() -> void:
 	get_tree().root.content_scale_factor = session.settings.ui_scale
+	theme = UiKit.theme(session.settings.text_size, session.settings.high_contrast)
 
 
 func show_screen(destination: String, payload: Variant = null) -> void:

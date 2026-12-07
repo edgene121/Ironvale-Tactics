@@ -704,6 +704,11 @@ func test_settings_are_chosen_saved_and_used_in_battle() -> void:
 	equal(tree.root.content_scale_factor, 1.25, "the interface grows at once")
 	await press("100%")
 	await press("x2")
+	await press("18 pt")
+	equal(main.theme.default_font_size, 18, "the text grows")
+	await press("Off")
+	check(main.session.settings.high_contrast, "high contrast on")
+	check(main.theme.get_stylebox("panel", "PanelContainer").border_color == Color.WHITE, "bright edges")
 	await press("Red-green")
 	var settings: Variant = main.session.settings
 	equal(settings.palette, "deuteranopia", "palette chosen")
@@ -726,6 +731,7 @@ func test_settings_are_chosen_saved_and_used_in_battle() -> void:
 	await press("Begin mission")
 	var screen: BattleScreen = main.screen
 	equal(screen.board.team_colors, settings.team_colors(), "the board uses the palette")
+	check(screen.board.high_contrast, "and the contrast")
 	equal(screen.enemy_timer.wait_time, BattleScreen.ENEMY_STEP_SECONDS / 2.0, "the enemy moves twice as fast")
 	await key(KEY_SPACE)
 	equal(screen.phase, BattleScreen.Phase.PLAYER, "space no longer ends the turn")
