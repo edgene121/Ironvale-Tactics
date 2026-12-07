@@ -10,6 +10,7 @@ const DialogueDef := preload("res://scripts/data/dialogue_def.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
 const Hall := preload("res://scripts/campaign/hall.gd")
+const Medals := preload("res://scripts/campaign/medals.gd")
 const Inventory := preload("res://scripts/inventory.gd")
 const MissionEvents := preload("res://scripts/mission_events.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
@@ -49,6 +50,10 @@ class Report:
 	var achievements: Array = []
 	## Set when a won skirmish beat its best record; set by the session.
 	var new_best := false
+	## The medal the battle earned (Medals), and whether it beat the one kept.
+	var medal := 0
+	var better_medal := false
+	var medal_note := ""
 
 
 var data: GameData
@@ -73,6 +78,8 @@ var ending_id := ""
 var talks := {}
 ## What each hero has done over all their battles.
 var hall := Hall.new()
+## Mission id -> the best medal won on it (Medals.BRONZE to GOLD).
+var medals := {}
 
 
 ## Begins a new campaign, at the usual difficulty unless another is given.
@@ -288,6 +295,7 @@ func finish(battle: Battle) -> Report:
 		_bury(battle, report)
 		return report
 	_settle(battle, report)
+	award_medal(mission, battle, report)
 	report.items = mission.reward_items
 	for item: Defs.ItemDef in mission.reward_items:
 		inventory.add(item, mission.reward_items[item])
@@ -528,3 +536,13 @@ func _bury(battle: Battle, report: Report) -> void:
 		for slot: String in member.equipment:
 			inventory.add(member.equipment[slot])
 		report.fallen.append(member.name)
+
+
+## Judges a won battle on `mission` and keeps the medal if it beats the one
+## the mission had. Fills in the medal of `report`.
+func award_medal(mission: MissionDef, battle: Battle, report: Report) -> void:
+	report.medal = Medals.rank(battle, mission.par)
+	report.medal_note = Medals.describe(report.medal, battle, mission.par)
+	report.better_medal = report.medal > medals.get(mission.id, Medals.NONE)
+	if report.better_medal:
+		medals[mission.id] = report.medal

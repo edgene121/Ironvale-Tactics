@@ -3,6 +3,7 @@ extends "res://scripts/ui/screen.gd"
 ## experience, bonds and spoils without moving the campaign on.
 
 const Describe := preload("res://scripts/ui/describe.gd")
+const Medals := preload("res://scripts/campaign/medals.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
 const Rehearsal := preload("res://scripts/campaign/rehearsal.gd")
 
@@ -46,7 +47,9 @@ func refresh() -> void:
 	UiKit.clear(_list)
 	var won := Rehearsal.missions_won(session.campaign)
 	for mission in won:
-		var pick := UiKit.button(mission.name, show_mission.bind(mission))
+		var medal: int = session.campaign.medals.get(mission.id, Medals.NONE)
+		var shown := mission.name if medal == Medals.NONE else "%s  (%s)" % [mission.name, Medals.NAMES[medal]]
+		var pick := UiKit.button(shown, show_mission.bind(mission))
 		pick.disabled = mission == chosen
 		pick.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_list.add_child(pick)
@@ -57,6 +60,10 @@ func refresh() -> void:
 	_page.add_child(UiKit.heading(chosen.name))
 	for line in Describe.mission_sheet(chosen):
 		_page.add_child(UiKit.paragraph(line))
+	var held: int = session.campaign.medals.get(chosen.id, Medals.NONE)
+	_page.add_child(UiKit.paragraph("Medal: %s. Par is %d turns; gold needs a victory within par with nobody fallen." % [
+		Medals.NAMES[held] if held != Medals.NONE else "none", chosen.par,
+	], UiKit.GOOD))
 	_page.add_child(UiKit.paragraph("Enemies now: " + Describe.enemy_roster(chosen, session.campaign.flags()), UiKit.ACCENT))
 	_page.add_child(UiKit.button("Fight again", fight))
 

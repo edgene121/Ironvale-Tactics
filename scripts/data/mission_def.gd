@@ -46,6 +46,9 @@ var deployment: Array[Vector2i] = []
 var enemies: Array[Spawn] = []
 var waves: Array[Wave] = []
 var objective := Objective.new()
+## Turns a quick victory takes, for medals: given as `par`, or reckoned from
+## the objective and the width of the map.
+var par := 0
 var reward_gold := 0
 ## Item -> number awarded.
 var reward_items := {}
@@ -84,6 +87,9 @@ func _init(
 		entry.finish()
 		waves.append(wave)
 	objective.read(reader.child("objective"))
+	par = reader.integer("par", _usual_par())
+	if par < 1:
+		reader.error("'par' must be at least 1")
 	var reward := reader.child("reward", {}) as Reader
 	reward_gold = reward.integer("gold", 0)
 	reward_items = read_stock(reward, "items", items)
@@ -322,3 +328,14 @@ func _check_standing(
 	elif taken.has(cell):
 		reader.error("two units start at %s" % cell)
 	taken[cell] = true
+
+
+## A survival lasts its turns, a race leaves two turns of its limit spare, and
+## anything else allows a turn for every three columns of map and two more.
+func _usual_par() -> int:
+	if objective.kind == "survive":
+		return maxi(objective.turns, 1)
+	if objective.turn_limit > 0:
+		return maxi(objective.turn_limit - 2, 1)
+	var width := rows[0].length() if not rows.is_empty() else 0
+	return ceili(width / 3.0) + 2

@@ -2,8 +2,8 @@ extends RefCounted
 ## A mission already won, fought again from the war table. The battle is the
 ## mission's own, with the foes the campaign flags allow at the campaign's
 ## difficulty; like a skirmish it is not saved and the campaign does not move
-## on. The company keeps the experience, bonds and spoils, but no gold beyond
-## what chests hold.
+## on. The company keeps the experience, bonds and spoils and may better the
+## mission's medal, but earns no gold beyond what chests hold.
 
 const Battle := preload("res://scripts/battle.gd")
 const Campaign := preload("res://scripts/campaign/campaign.gd")
@@ -37,7 +37,10 @@ func create_battle() -> Battle:
 
 
 func finish(battle: Battle) -> Campaign.Report:
-	return company.finish_aside(battle, 0)
+	var report := company.finish_aside(battle, 0)
+	if report.victory:
+		company.award_medal(mission, battle, report)
+	return report
 
 
 ## Rehearsals keep no records.

@@ -909,6 +909,7 @@ func test_a_won_mission_is_fought_again_from_the_war_table() -> void:
 	await press("War table")
 	check(main.screen is WarTableScreen, "the war table")
 	check(labels(main.screen).contains(main.session.data.missions[first].name), "the won mission is listed")
+	check(labels(main.screen).contains("Medal: Gold"), "with the medal it won")
 	await press("Fight again")
 	var again: BattleScreen = main.screen
 	equal(again.battle.mission_id, "", "a battle apart from the road")
@@ -919,6 +920,7 @@ func test_a_won_mission_is_fought_again_from_the_war_table() -> void:
 	await settle()
 	await press("Continue")
 	check(labels(main.screen).contains("won again!"), "the report says so")
+	check(labels(main.screen).contains("Gold medal"), "and judges the battle")
 	await press("War table")
 	check(main.screen is WarTableScreen, "back to the war table")
 	equal(main.session.campaign.progress, 1, "the campaign has not moved on")

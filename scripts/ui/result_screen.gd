@@ -4,6 +4,7 @@ extends "res://scripts/ui/screen.gd"
 const Campaign := preload("res://scripts/campaign/campaign.gd")
 const Describe := preload("res://scripts/ui/describe.gd")
 const Rehearsal := preload("res://scripts/campaign/rehearsal.gd")
+const Medals := preload("res://scripts/campaign/medals.gd")
 const Records := preload("res://scripts/skirmish/records.gd")
 const Unit := preload("res://scripts/unit.gd")
 
@@ -52,6 +53,9 @@ func _ready() -> void:
 			session.campaign = null
 			go("title")
 		))
+	if report.medal != Medals.NONE:
+		var better := ", better than before" if report.better_medal else ""
+		summary.add_child(UiKit.paragraph(report.medal_note + better, UiKit.ACCENT))
 	for earned: Variant in report.achievements:
 		summary.add_child(UiKit.paragraph("Achievement: %s - %s" % [earned.name, earned.description], UiKit.ACCENT))
 	if report.record != null:

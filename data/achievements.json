@@ -27,5 +27,6 @@
 	"skirmisher": {"name": "Skirmisher", "description": "Win five skirmishes.", "kind": "skirmishes", "total": 5},
 	"cartographer": {"name": "Cartographer", "description": "Save a map drawn in the editor.", "kind": "maps", "total": 1},
 	"well_read": {"name": "Well Read", "description": "Find fifty entries of the codex.", "kind": "codex", "total": 50},
+	"gilded": {"name": "Gilded", "description": "Hold gold medals for five missions of a campaign.", "kind": "medals", "total": 5},
 	"loremaster": {"name": "Loremaster", "description": "Find a hundred and twenty entries of the codex.", "kind": "codex", "total": 120}
 }

@@ -12,6 +12,7 @@ const Hall := preload("res://scripts/campaign/hall.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
 const Inventory := preload("res://scripts/inventory.gd")
 const MapObject := preload("res://scripts/map_object.gd")
+const Medals := preload("res://scripts/campaign/medals.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
 const Reader := preload("res://scripts/data/data_reader.gd")
 const ShareText := preload("res://scripts/share_text.gd")
@@ -191,6 +192,7 @@ static func encode(campaign: Campaign, battle: Battle = null) -> Dictionary:
 			"ending": campaign.ending_id,
 			"talks": campaign.talks,
 			"hall": campaign.hall.records,
+			"medals": campaign.medals,
 		},
 	}
 	if battle != null:
@@ -426,6 +428,7 @@ func _decode_campaign(reader: Reader) -> Campaign:
 	_decode_talks(reader, campaign)
 	_decode_hall(reader, campaign)
 	_decode_ending(reader, campaign)
+	_decode_medals(reader, campaign)
 	reader.finish()
 	return campaign
 
@@ -623,3 +626,16 @@ static func _bounded(reader: Reader, key: String, low: int, high: int) -> int:
 	if value < low or value > high:
 		reader.error("'%s' must be between %d and %d, not %d" % [key, low, high, value])
 	return clampi(value, low, high)
+
+
+## Medals may only be held for missions the campaign has won. Saves from
+## before medals have none.
+func _decode_medals(reader: Reader, campaign: Campaign) -> void:
+	var held := reader.child("medals", {}) as Reader
+	for mission_id in held.keys():
+		var medal := _bounded(held, mission_id, Medals.BRONZE, Medals.GOLD)
+		if not campaign.taken.slice(0, campaign.progress).has(mission_id):
+			held.error("a medal for '%s', which has not been won" % mission_id)
+			continue
+		campaign.medals[mission_id] = medal
+	held.finish()
