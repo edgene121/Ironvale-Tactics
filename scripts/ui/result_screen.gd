@@ -3,6 +3,7 @@ extends "res://scripts/ui/screen.gd"
 
 const Campaign := preload("res://scripts/campaign/campaign.gd")
 const Describe := preload("res://scripts/ui/describe.gd")
+const Records := preload("res://scripts/skirmish/records.gd")
 const Unit := preload("res://scripts/unit.gd")
 
 const REPORT_COLUMNS := ["", "Damage", "Taken", "Healing", "Kills", "Falls"]
@@ -104,6 +105,10 @@ func _describe_skirmish(summary: VBoxContainer, actions: HBoxContainer) -> void:
 	var plan := session.skirmish
 	if report.victory:
 		summary.add_child(UiKit.label("Skirmish won!", UiKit.ACCENT, UiKit.TITLE_SIZE))
+		if report.new_best:
+			summary.add_child(UiKit.paragraph("A new best for this skirmish: %s." % Records.describe(
+				session.profile.records.record(plan.record_key())
+			), UiKit.GOOD))
 		if plan.practice:
 			summary.add_child(UiKit.paragraph("A practice fight: nothing is kept.", UiKit.MUTED))
 		else:

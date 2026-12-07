@@ -14,6 +14,7 @@ const Grid := preload("res://scripts/battle_grid.gd")
 const MapGenerator := preload("res://scripts/skirmish/map_generator.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
 const Reader := preload("res://scripts/data/data_reader.gd")
+const Records := preload("res://scripts/skirmish/records.gd")
 const SkirmishRules := preload("res://scripts/data/skirmish_rules.gd")
 
 ## Most heroes that take the field.
@@ -117,6 +118,11 @@ func level() -> int:
 
 func create_battle() -> Battle:
 	return company.battle_for(mission)
+
+
+## What the best record of this fight is kept under.
+func record_key() -> String:
+	return Records.key_for(custom.name if custom != null else "", seed_text, difficulty.id)
 
 
 func finish(battle: Battle) -> Campaign.Report:

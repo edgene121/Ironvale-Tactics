@@ -47,6 +47,8 @@ class Report:
 	var record: BattleLog
 	## Achievements the battle earned (AchievementDefs); set by the session.
 	var achievements: Array = []
+	## Set when a won skirmish beat its best record; set by the session.
+	var new_best := false
 
 
 var data: GameData

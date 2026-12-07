@@ -767,3 +767,30 @@ func test_the_codex_hides_what_has_not_been_met() -> void:
 	check(main.screen.category == "terrain" and main.screen.chosen == null, "another category")
 	await press("Back")
 	check(main.screen is CampaignScreen, "back to the camp")
+
+
+func test_a_skirmish_record_is_set_and_listed() -> void:
+	await launch()
+	await new_campaign()
+	await press("Skirmish")
+	await press("Seed of the day")
+	var setup: SkirmishScreen = main.screen
+	check(setup.seed_edit.text.begins_with("day-"), "today's seed")
+	check(labels(setup).contains("Not won yet"), "no record yet")
+	await press("Records")
+	check(labels(main.screen.modal).contains("No skirmish has been won yet"), "an empty list")
+	await press("Close")
+	await press("Fight")
+	var screen: BattleScreen = main.screen
+	for foe in screen.battle.living(Unit.Team.ENEMY):
+		foe.hp = 0
+	screen.battle.waves.clear()
+	screen.end_turn()
+	await settle()
+	await press("Continue")
+	check(labels(main.screen).contains("A new best for this skirmish"), "announced on the report")
+	await press("New skirmish")
+	await press("Seed of the day")
+	check(labels(main.screen).contains("Best: Won on turn"), "shown with the skirmish")
+	await press("Records")
+	check(labels(main.screen.modal).contains("Seed day-"), "and in the list")

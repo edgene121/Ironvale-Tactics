@@ -86,6 +86,12 @@ func finish_mission(battle: Battle) -> Campaign.Report:
 	var won := battle.winner() == Unit.Team.PLAYER
 	if won and battle.mission_id == "":
 		profile.skirmish_wins += 1
+		var falls := 0
+		for tally in battle.record.standings(Unit.Team.PLAYER):
+			falls += tally.falls
+		report.new_best = profile.records.submit(
+			skirmish.record_key(), battle.turn, falls, int(Time.get_unix_time_from_system())
+		)
 		profile.save()
 	report.achievements = check_achievements(battle.record, won)
 	return report

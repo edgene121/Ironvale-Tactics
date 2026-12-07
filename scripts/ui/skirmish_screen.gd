@@ -4,6 +4,7 @@ extends "res://scripts/ui/screen.gd"
 
 const CustomMap := preload("res://scripts/skirmish/custom_map.gd")
 const Describe := preload("res://scripts/ui/describe.gd")
+const Records := preload("res://scripts/skirmish/records.gd")
 const Skirmish := preload("res://scripts/skirmish/skirmish.gd")
 
 const SIDE_WIDTH := 340
@@ -42,6 +43,7 @@ func _ready() -> void:
 	_difficulties = UiKit.row()
 	UiKit.add_all(settings, [
 		UiKit.label("Seed", UiKit.MUTED), seed_edit, UiKit.button("Random", reroll),
+		UiKit.button("Seed of the day", use_daily_seed, "The same seed for everyone today"),
 		UiKit.label("Difficulty", UiKit.MUTED), _difficulties,
 	])
 	content.add_child(settings)
@@ -59,7 +61,8 @@ func _ready() -> void:
 
 	var actions := UiKit.row()
 	UiKit.add_all(actions, [
-		UiKit.button("Fight", fight), UiKit.button("Map editor", go.bind("editor")), UiKit.button("Back", go.bind(return_to)),
+		UiKit.button("Fight", fight), UiKit.button("Records", show_records), UiKit.button("Map editor", go.bind("editor")),
+		UiKit.button("Back", go.bind(return_to)),
 	])
 	content.add_child(actions)
 	refresh()
@@ -145,6 +148,8 @@ func refresh() -> void:
 	if not mission.waves.is_empty():
 		_details.add_child(UiKit.paragraph("More will arrive during the battle.", UiKit.BAD))
 	_details.add_child(UiKit.paragraph("Reward: %d gold" % mission.reward_gold, UiKit.GOOD))
+	var best := Records.describe(session.profile.records.record(plan.record_key()))
+	_details.add_child(UiKit.paragraph("Best: " + best if best != "" else "Not won yet", UiKit.ACCENT))
 	var heroes := plan.company.roster.slice(0, plan.party_size()).map(
 		func(member: Variant) -> String: return member.name
 	)
@@ -153,3 +158,24 @@ func refresh() -> void:
 	if plan.practice:
 		terms = "No campaign is open, so the starting company fights and nothing is kept."
 	_details.add_child(UiKit.paragraph(terms, UiKit.MUTED, UiKit.SMALL_SIZE))
+
+
+func use_daily_seed() -> void:
+	seed_edit.text = Records.today()
+	refresh()
+
+
+## The best victories, quickest first.
+func show_records() -> void:
+	var records := session.profile.records
+	var dialog := Modal.new("Skirmish records")
+	if records.best.is_empty():
+		dialog.body.add_child(UiKit.paragraph("No skirmish has been won yet.", UiKit.MUTED))
+	for key in records.ranked():
+		var entry := UiKit.row(12)
+		var title := UiKit.label(Records.title(key), UiKit.ACCENT)
+		title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		UiKit.add_all(entry, [title, UiKit.label(Records.describe(records.record(key)))])
+		dialog.body.add_child(entry)
+	dialog.add_button("Close", dialog.close)
+	open(dialog)
