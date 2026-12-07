@@ -71,6 +71,9 @@ var commands: Array[Command] = []
 var lines: Array[Line] = []
 ## Unit place -> Tally.
 var tallies := {}
+## Damage dealt by the heroes (x) and the foes (y) so far, as each round
+## ended.
+var rounds: Array[Vector2i] = []
 
 
 func add_command(command: Command) -> void:
@@ -112,4 +115,30 @@ func turns() -> Array[int]:
 	for line in lines:
 		if result.is_empty() or result[-1] != line.turn:
 			result.append(line.turn)
+	return result
+
+
+## Damage dealt so far by the heroes (x) and by the foes (y).
+func damage_totals() -> Vector2i:
+	var totals := Vector2i.ZERO
+	for tally: Tally in tallies.values():
+		if tally.team == 0:
+			totals.x += tally.damage_dealt
+		else:
+			totals.y += tally.damage_dealt
+	return totals
+
+
+## Called as a round ends, after both sides have had their turn.
+func close_round() -> void:
+	rounds.append(damage_totals())
+
+
+## Damage dealt by each side round by round, the round under way last.
+func flow() -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	var before := Vector2i.ZERO
+	for total in rounds + [damage_totals()]:
+		result.append(total - before)
+		before = total
 	return result

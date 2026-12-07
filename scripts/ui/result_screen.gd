@@ -4,6 +4,7 @@ extends "res://scripts/ui/screen.gd"
 const Campaign := preload("res://scripts/campaign/campaign.gd")
 const Describe := preload("res://scripts/ui/describe.gd")
 const Rehearsal := preload("res://scripts/campaign/rehearsal.gd")
+const FlowChart := preload("res://scripts/ui/flow_chart.gd")
 const Medals := preload("res://scripts/campaign/medals.gd")
 const Records := preload("res://scripts/skirmish/records.gd")
 const Unit := preload("res://scripts/unit.gd")
@@ -148,6 +149,10 @@ func _describe_battle(summary: VBoxContainer) -> void:
 		return
 	summary.add_child(HSeparator.new())
 	summary.add_child(UiKit.label("Battle report", UiKit.ACCENT))
+	var flow := record.flow()
+	if flow.any(func(entry: Vector2i) -> bool: return entry != Vector2i.ZERO):
+		var first: int = record.start.turn if record.start != null else 1
+		summary.add_child(FlowChart.new(flow, first, session.settings.team_colors()))
 	var best := record.most_valuable(Unit.Team.PLAYER)
 	if best != null:
 		summary.add_child(UiKit.paragraph("Most valuable: " + Describe.tally(best), UiKit.GOOD))

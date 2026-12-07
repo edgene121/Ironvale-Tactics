@@ -173,3 +173,33 @@ func test_a_battle_is_rewound_to_an_earlier_order() -> void:
 	equal(again.record.commands.size(), mark, "with the orders up to there")
 	check(again.units[0].has_acted, "and who had acted")
 	check(Replay.rewind(BattleLog.new(), 0) == null, "nothing to rewind without orders")
+
+
+func test_the_flow_of_damage_is_kept_round_by_round() -> void:
+	var battle := Fixtures.duel(PackedStringArray(["...."]), Vector2i(1, 0))
+	var hero := battle.units[0]
+	var foe := battle.units[1]
+	battle.attack(hero, foe)
+	var dealt := foe.max_hp - foe.hp
+	battle.end_turn()
+	battle.attack(foe, hero)
+	var taken := hero.max_hp - hero.hp
+	battle.end_turn()
+	equal(battle.record.rounds.size(), 1, "one round closed")
+	equal(battle.record.flow(), [Vector2i(dealt, taken), Vector2i.ZERO] as Array[Vector2i], "the round, then the one under way")
+	battle.wait(hero)
+	equal(battle.record.damage_totals(), Vector2i(dealt, taken), "totals so far")
+
+
+func test_the_flow_chart_scales_its_bars() -> void:
+	var FlowChart := preload("res://scripts/ui/flow_chart.gd")
+	var chart := FlowChart.new([Vector2i(10, 5), Vector2i(0, 20)] as Array[Vector2i], 3)
+	chart.size = Vector2(216, 156)
+	equal(chart.peak(), 20, "the largest figure")
+	var rising := chart.bar_rect(0, 0)
+	var falling := chart.bar_rect(1, 1)
+	check(is_equal_approx(rising.size.y, 35.0), "half the height for half the peak")
+	check(is_equal_approx(falling.size.y, 70.0), "the full half for the peak")
+	check(rising.end.y <= falling.position.y, "the heroes above the line, the foes below")
+	equal(chart.bar_rect(1, 0).size.y, 0.0, "nothing dealt, no bar")
+	chart.free()

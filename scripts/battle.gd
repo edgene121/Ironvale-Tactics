@@ -368,6 +368,7 @@ func end_turn() -> void:
 		active_team = Unit.Team.ENEMY
 	else:
 		active_team = Unit.Team.PLAYER
+		record.close_round()
 		turn += 1
 		for cell in field.pass_round():
 			message.emit("The fire at %s burns out" % cell)

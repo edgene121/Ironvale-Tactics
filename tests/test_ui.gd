@@ -7,6 +7,7 @@ const CampScreen := preload("res://scripts/ui/camp_screen.gd")
 const CampaignScreen := preload("res://scripts/ui/campaign_screen.gd")
 const CodexScreen := preload("res://scripts/ui/codex_screen.gd")
 const CompanyScreen := preload("res://scripts/ui/company_screen.gd")
+const FlowChart := preload("res://scripts/ui/flow_chart.gd")
 const ReplayScreen := preload("res://scripts/ui/replay_screen.gd")
 const ResultScreen := preload("res://scripts/ui/result_screen.gd")
 const SettingsScreen := preload("res://scripts/ui/settings_screen.gd")
@@ -282,6 +283,10 @@ func test_the_report_and_replay_of_a_won_battle() -> void:
 	var text := labels(main.screen)
 	check(text.contains("Battle report"), "a report")
 	check(text.contains("Most valuable: Aldric: 1 damage, 1 kill"), "the knight did it")
+	var charts: Array = main.screen.find_children("*", "Control", true, false).filter(func(node: Node) -> bool:
+		return node.get_script() == FlowChart
+	)
+	check(charts.size() == 1 and charts[0].rounds[0].x == 1, "the flow of the battle, round by round")
 	await press("Watch replay")
 	check(main.screen is ReplayScreen, "the replay")
 	var replay: Variant = main.screen.replay
