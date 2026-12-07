@@ -58,6 +58,8 @@ var trained: Array[String] = []
 var hired: Array[String] = []
 ## The difficulty chosen when the campaign began; null only without data for it.
 var mode: Defs.DifficultyDef
+## Id of the ending reached, set when the last mission is won.
+var ending_id := ""
 
 
 ## Begins a new campaign, at the usual difficulty unless another is given.
@@ -87,20 +89,33 @@ func current_mission() -> MissionDef:
 		return null
 	if taken.size() > progress:
 		return step.option(taken[progress])
-	return null if step.is_choice() else step.options[0]
+	var open := step.open_options(self)
+	if open.is_empty() or (step.is_choice() and open.size() > 1):
+		return null
+	return open[0]
 
 
 func needs_choice() -> bool:
 	var step := current_step()
-	return step != null and step.is_choice() and taken.size() <= progress
+	return step != null and step.is_choice() and taken.size() <= progress and step.open_options(self).size() > 1
+
+
+## Missions of the current choice the company could take on.
+func choices() -> Array[MissionDef]:
+	return current_step().open_options(self) if needs_choice() else [] as Array[MissionDef]
 
 
 ## Settles which mission of a choice the company takes on. Final once made.
 func choose(mission_id: String) -> bool:
-	if not needs_choice() or not current_step().has(mission_id):
+	if not choices().any(func(mission: MissionDef) -> bool: return mission.id == mission_id):
 		return false
 	taken.append(mission_id)
 	return true
+
+
+## How the campaign ended, or null while it goes on or without endings.
+func ending() -> RouteDef.Ending:
+	return data.route.ending(ending_id) if is_complete() else null
 
 
 ## Flags set by the missions won so far, as {flag: true}.
@@ -213,6 +228,9 @@ func finish(battle: Battle) -> Report:
 		taken.append(mission.id)
 	progress += 1
 	trained.clear()
+	if is_complete():
+		var reached := data.route.ending_for(self)
+		ending_id = reached.id if reached != null else ""
 	return report
 
 

@@ -1,0 +1,100 @@
+{
+	"name": "The Storm Causeway",
+	"briefing": "The Hollow Throne stands across the drowned causeway, and the storm has risen with the Herald's anger. One narrow way leads over. Force it.",
+	"map": [
+		"wwwwwwwwwwwwwww",
+		"..f...www...f..",
+		"......w=w......",
+		"..h...w.w...h..",
+		"......===......",
+		"..h...w.w...h..",
+		"......w=w......",
+		"..f...www...f..",
+		"wwwwwwwwwwwwwww"
+	],
+	"deployment": [
+		[0, 3],
+		[0, 4],
+		[0, 5],
+		[1, 3],
+		[1, 4],
+		[1, 5]
+	],
+	"enemies": [
+		{
+			"class": "dark_knight",
+			"level": 9,
+			"at": [9, 4],
+			"behavior": "hold"
+		},
+		{
+			"class": "crossbowman",
+			"level": 9,
+			"at": [12, 3]
+		},
+		{
+			"class": "crossbowman",
+			"level": 9,
+			"at": [12, 5]
+		},
+		{
+			"class": "harpy",
+			"level": 9,
+			"at": [10, 1]
+		},
+		{
+			"class": "harpy",
+			"level": 9,
+			"at": [10, 7]
+		},
+		{
+			"class": "shaman",
+			"level": 9,
+			"at": [13, 4]
+		}
+	],
+	"weather": "rain",
+	"commander": "defensive",
+	"events": [
+		{
+			"id": "storm",
+			"when": {
+				"type": "turn",
+				"turn": 1
+			},
+			"then": [
+				{
+					"type": "say",
+					"lines": [
+						[
+							"Brenna",
+							"Their bolts will carry in this wind, and ours will not. Get onto the causeway quickly."
+						]
+					]
+				}
+			]
+		}
+	],
+	"objective": {
+		"type": "rout"
+	},
+	"sets": [
+		"causeway_crossed"
+	],
+	"reward": {
+		"gold": 350,
+		"items": {
+			"great_potion": 1
+		}
+	},
+	"objects": [
+		{
+			"type": "ballista",
+			"at": [4, 4]
+		},
+		{
+			"type": "ballista",
+			"at": [11, 4]
+		}
+	]
+}

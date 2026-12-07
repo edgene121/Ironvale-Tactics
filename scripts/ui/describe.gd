@@ -222,6 +222,26 @@ static func experience(character: Character) -> String:
 	return "XP %d/%d" % [character.xp, Character.XP_PER_LEVEL]
 
 
+## A line for each hero at the close of the campaign: who they became and
+## who they grew closest to.
+static func epilogue(campaign: SaveGame.Campaign) -> Array[String]:
+	var lines: Array[String] = []
+	for member in campaign.roster:
+		var closest := ""
+		var best := 0
+		for other in campaign.roster:
+			var rank := campaign.bonds.rank(member.name, other.name) if other != member else 0
+			if rank > best:
+				best = rank
+				closest = other.name
+		var title := "%s, level %d %s" % [member.name, member.level, member.class_def.name]
+		if closest == "":
+			lines.append("%s: rode on alone when the company parted." % title)
+		else:
+			lines.append("%s: stayed close to %s ever after (bond %s)." % [title, closest, campaign.bonds.rank_name(best)])
+	return lines
+
+
 ## "Raider x3, Marksman x1", leaving out foes the campaign flags keep away.
 static func enemy_roster(mission: MissionDef, flags: Dictionary = {}) -> String:
 	var totals := {}

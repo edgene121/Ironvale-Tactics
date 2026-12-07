@@ -58,7 +58,10 @@ func _ready() -> void:
 
 
 func _describe_victory(summary: VBoxContainer) -> void:
-	var title := "Campaign won!" if session.campaign.is_complete() else "Victory!"
+	var title := "Victory!"
+	if not report.skirmish and session.campaign.is_complete():
+		var ending := session.campaign.ending()
+		title = "Campaign won: %s" % ending.name if ending != null else "Campaign won!"
 	summary.add_child(UiKit.label(title, UiKit.ACCENT, UiKit.TITLE_SIZE))
 	summary.add_child(UiKit.paragraph("%d gold earned" % report.gold, UiKit.GOOD))
 	if not report.items.is_empty():

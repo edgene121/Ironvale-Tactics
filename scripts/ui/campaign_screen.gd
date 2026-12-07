@@ -66,8 +66,12 @@ func _road() -> Control:
 		var step := route.steps[i]
 		var names := step.options.map(func(mission: MissionDef) -> String: return mission.name)
 		var title := " or ".join(PackedStringArray(names))
+		if step.branch:
+			title += " (the road so far decides)"
 		if i < campaign.taken.size():
 			title = step.option(campaign.taken[i]).name
+		elif i == campaign.progress and campaign.current_mission() != null:
+			title = campaign.current_mission().name
 		var done := i < campaign.progress
 		var next := i == campaign.progress
 		var mark := "won" if done else ("next" if next else "ahead")
@@ -83,25 +87,59 @@ func _briefing() -> Control:
 	if act != null and act.start == campaign.progress and act.intro != "" and not campaign.is_complete():
 		UiKit.add_all(page, [UiKit.heading(act.name), UiKit.paragraph(act.intro, UiKit.MUTED)])
 	if campaign.is_complete():
-		UiKit.add_all(page, [
-			UiKit.heading("Ironvale is safe"),
-			UiKit.paragraph("Every road is open and every foe is beaten. The campaign is complete."),
-		])
+		_show_ending(page)
 	elif campaign.needs_choice():
 		_show_choice(page)
 	else:
 		_show_mission(page, campaign.current_mission())
+		_show_closed_roads(page)
 	return page
 
 
+## Roads of the current choice that the company cannot take, and why.
+func _show_closed_roads(page: VBoxContainer) -> void:
+	var campaign := session.campaign
+	var step := campaign.current_step()
+	if step == null or not step.is_choice() or campaign.taken.size() > campaign.progress:
+		return
+	var open := step.open_options(campaign)
+	for mission in step.options:
+		if not open.has(mission):
+			var needs := step.condition_of(mission.id).describe(campaign.bonds.rank_name)
+			page.add_child(UiKit.paragraph("%s is closed to the company. Needs: %s" % [mission.name, needs], UiKit.MUTED))
+
+
+## The ending reached, and what became of each hero.
+func _show_ending(page: VBoxContainer) -> void:
+	var campaign := session.campaign
+	var ending := campaign.ending()
+	if ending == null:
+		UiKit.add_all(page, [
+			UiKit.heading("Ironvale is safe"),
+			UiKit.paragraph("Every road is open and every foe is beaten. The campaign is complete."),
+		])
+		return
+	UiKit.add_all(page, [UiKit.heading(ending.name), UiKit.paragraph(ending.text)])
+	page.add_child(UiKit.label("The company", UiKit.ACCENT))
+	for line in Describe.epilogue(campaign):
+		page.add_child(UiKit.paragraph(line, UiKit.MUTED))
+
+
+## Open roads can be taken; closed ones say what would have opened them.
 func _show_choice(page: VBoxContainer) -> void:
-	var step := session.campaign.current_step()
+	var campaign := session.campaign
+	var step := campaign.current_step()
 	page.add_child(UiKit.heading("A choice"))
 	page.add_child(UiKit.paragraph(step.prompt))
+	var open := campaign.choices()
 	for mission in step.options:
 		var option := UiKit.column(4)
 		_show_mission(option, mission)
-		option.add_child(UiKit.button("Take this road", choose.bind(mission.id)))
+		if open.has(mission):
+			option.add_child(UiKit.button("Take this road", choose.bind(mission.id)))
+		else:
+			var needs := step.condition_of(mission.id).describe(campaign.bonds.rank_name)
+			option.add_child(UiKit.paragraph("Closed to the company. Needs: " + needs, UiKit.BAD))
 		page.add_child(UiKit.panel(option))
 
 

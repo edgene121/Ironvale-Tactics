@@ -1,0 +1,147 @@
+{
+	"name": "Ashford Stands",
+	"briefing": "The people you freed went home and raised a palisade. Now the Herald sends his rearguard to burn them out. Fenn's kin will not run again: hold Ashford with them.",
+	"map": [
+		"...............",
+		"..ppppGpppp....",
+		"..p.......p....",
+		"..p..+....p..f.",
+		"..G.......G....",
+		"..p.......p..f.",
+		"..p.......p....",
+		"..ppppGpppp....",
+		"...............",
+		"...........ff.."
+	],
+	"deployment": [
+		[4, 4],
+		[5, 4],
+		[6, 4],
+		[4, 5],
+		[5, 5],
+		[6, 5]
+	],
+	"enemies": [
+		{
+			"class": "raider",
+			"level": 9,
+			"at": [13, 2]
+		},
+		{
+			"class": "raider",
+			"level": 9,
+			"at": [13, 6]
+		},
+		{
+			"class": "brute",
+			"level": 9,
+			"at": [12, 4]
+		},
+		{
+			"class": "warg",
+			"level": 9,
+			"at": [14, 0]
+		},
+		{
+			"class": "marksman",
+			"level": 9,
+			"at": [14, 8]
+		},
+		{
+			"class": "cultist",
+			"level": 9,
+			"at": [12, 8]
+		},
+		{
+			"class": "lancer",
+			"level": 9,
+			"at": [14, 4]
+		}
+	],
+	"reinforcements": [
+		{
+			"turn": 3,
+			"enemies": [
+				{
+					"class": "cultist",
+					"level": 9,
+					"at": [0, 4]
+				},
+				{
+					"class": "raider",
+					"level": 9,
+					"at": [0, 8]
+				}
+			]
+		}
+	],
+	"commander": "aggressive",
+	"events": [
+		{
+			"id": "walls",
+			"when": {
+				"type": "turn",
+				"turn": 1
+			},
+			"then": [
+				{
+					"type": "say",
+					"lines": [
+						[
+							"Fenn",
+							"We built these walls with our own hands. They will not burn tonight."
+						]
+					]
+				}
+			]
+		},
+		{
+			"id": "rear",
+			"when": {
+				"type": "turn",
+				"turn": 3
+			},
+			"then": [
+				{
+					"type": "say",
+					"lines": [
+						[
+							"Corin",
+							"More of them at the west gate! They have gone round us."
+						]
+					]
+				}
+			]
+		}
+	],
+	"objective": {
+		"type": "rout"
+	},
+	"sets": [
+		"ashford_stands"
+	],
+	"reward": {
+		"gold": 300,
+		"items": {
+			"potion": 2,
+			"war_tonic": 1
+		}
+	},
+	"objects": [
+		{
+			"type": "lever",
+			"at": [4, 3],
+			"cells": [
+				[10, 4]
+			],
+			"to": "."
+		},
+		{
+			"type": "chest",
+			"at": [8, 6],
+			"items": {
+				"potion": 2
+			}
+		}
+	]
+}

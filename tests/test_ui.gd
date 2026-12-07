@@ -311,7 +311,7 @@ func test_every_mission_can_be_shown_and_inspected() -> void:
 		campaign.taken.assign(path)
 		main.show_screen("campaign")
 		await settle()
-		if steps[i].is_choice():
+		if campaign.needs_choice():
 			await press("Take this road")
 			equal(campaign.taken.size(), i + 1, "step %d: the choice is made" % i)
 		await press("Begin mission")
@@ -546,3 +546,28 @@ func test_a_hero_works_an_object_with_the_e_key() -> void:
 	check(chest.opened, "E opens the chest underfoot")
 	equal(screen.battle.found_gold, 30, "its gold is found")
 	check(hero.has_acted, "at the cost of the action")
+
+
+func test_a_finished_campaign_shows_its_ending_and_closed_roads() -> void:
+	await launch()
+	await new_campaign()
+	var campaign: Variant = main.session.campaign
+	campaign.progress = 13
+	campaign.taken.assign(["ford", "marsh", "watchtower", "pass", "keep", "crossroads", "bridge", "abbey", "woods", "stair", "spire", "harbor", "pyre"])
+	campaign.bonds.restore("Aldric", "Brenna", 50, 0)
+	campaign.bonds.restore("Brenna", "Corin", 50, 0)
+	main.show_screen("campaign")
+	await settle()
+	check(buttons(main.screen).filter(func(button: Button) -> bool: return button.text == "Take this road").size() == 2, "both roads open")
+	campaign.bonds.restore("Brenna", "Corin", 0, 0)
+	main.show_screen("campaign")
+	await settle()
+	check(labels(main.screen).contains("The Sealed Vault is closed to the company. Needs: 2 pairs at bond rank B or better"), "a closed road says why")
+	campaign.taken.append("causeway")
+	campaign.taken.append("throne")
+	campaign.progress = 15
+	campaign.ending_id = "ashes"
+	main.show_screen("campaign")
+	await settle()
+	check(labels(main.screen).contains("Ashes and Iron"), "the ending is named")
+	check(labels(main.screen).contains("Aldric, level"), "with an epilogue for each hero")

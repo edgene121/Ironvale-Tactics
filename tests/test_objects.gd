@@ -296,7 +296,7 @@ func test_objects_survive_a_save() -> void:
 	battle.object_at(Vector2i(5, 1)).shots = 1
 	battle.found_gold = 20
 	var encoded: Variant = JSON.parse_string(JSON.stringify(SaveGame.encode(campaign, battle)))
-	equal(encoded["version"], 4.0, "a version 4 save")
+	equal(encoded["version"], float(SaveGame.VERSION), "saved at the current version")
 	var loaded := SaveGame.new(data).decode(encoded)
 	equal(loaded.errors, [] as Array[String], "loads")
 	var again := loaded.battle

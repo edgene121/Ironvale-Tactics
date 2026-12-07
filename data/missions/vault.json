@@ -1,0 +1,121 @@
+{
+	"name": "The Sealed Vault",
+	"briefing": "Beneath the Spire lies the vault where the crown was forged, and the relic that can unmake it. Its doors answer to levers that only people who trust each other would dare to pull together.",
+	"map": [
+		"#######.#######",
+		"#.....#.#.....#",
+		"#..+..G.G..h..#",
+		"#.....#.#.....#",
+		"###G###.###G###",
+		"...............",
+		"###G###.###G###",
+		"#.....#.#.....#",
+		"#.....G.G.....#",
+		"#######.#######"
+	],
+	"deployment": [
+		[5, 5],
+		[6, 5],
+		[7, 5],
+		[8, 5],
+		[9, 5],
+		[7, 4]
+	],
+	"enemies": [
+		{
+			"class": "dark_knight",
+			"level": 9,
+			"at": [4, 2]
+		},
+		{
+			"class": "necromancer",
+			"level": 9,
+			"at": [12, 2]
+		},
+		{
+			"class": "skeleton",
+			"level": 9,
+			"at": [2, 7]
+		},
+		{
+			"class": "skeleton",
+			"level": 9,
+			"at": [4, 8]
+		},
+		{
+			"class": "crossbowman",
+			"level": 9,
+			"at": [12, 7]
+		},
+		{
+			"class": "cultist",
+			"level": 9,
+			"at": [13, 1]
+		}
+	],
+	"commander": "defensive",
+	"events": [
+		{
+			"id": "seal",
+			"when": {
+				"type": "turn",
+				"turn": 1
+			},
+			"then": [
+				{
+					"type": "say",
+					"lines": [
+						[
+							"Edric",
+							"Two levers, two doors each. Whoever opens a door is the first thing the vault's guards see."
+						]
+					]
+				}
+			]
+		}
+	],
+	"objective": {
+		"type": "rout"
+	},
+	"sets": [
+		"relic_found"
+	],
+	"reward": {
+		"gold": 400,
+		"items": {
+			"great_potion": 2
+		}
+	},
+	"objects": [
+		{
+			"type": "lever",
+			"at": [7, 3],
+			"cells": [
+				[3, 4],
+				[11, 4]
+			],
+			"to": "."
+		},
+		{
+			"type": "lever",
+			"at": [7, 7],
+			"cells": [
+				[3, 6],
+				[11, 6]
+			],
+			"to": "."
+		},
+		{
+			"type": "chest",
+			"at": [2, 1],
+			"gold": 200
+		},
+		{
+			"type": "chest",
+			"at": [12, 8],
+			"items": {
+				"ether": 2
+			}
+		}
+	]
+}

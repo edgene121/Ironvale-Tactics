@@ -1,0 +1,149 @@
+{
+	"name": "The Hollow Throne",
+	"briefing": "The Herald has put on the Hollow Crown and sits the throne his king left empty. Strike him down, and whatever the crown makes of him after.",
+	"map": [
+		"......##........",
+		"..ff..##..#####.",
+		"..ff......#...#.",
+		"..........#.+.#.",
+		"....hh....G.....",
+		"....hh....#.....",
+		"..........#...#.",
+		"..~~......#...#.",
+		"..~~......##.##.",
+		"................",
+		"......hh........"
+	],
+	"deployment": [
+		[0, 4],
+		[0, 5],
+		[0, 6],
+		[1, 4],
+		[1, 5],
+		[1, 6]
+	],
+	"enemies": [
+		{
+			"name": "The Herald",
+			"class": "herald",
+			"level": 10,
+			"at": [12, 3],
+			"behavior": "guard",
+			"leader": true,
+			"phases": [
+				{
+					"class": "crowned_herald",
+					"level": 10,
+					"announce": "The Hollow Crown blazes, and the Herald rises in its light, no longer a man."
+				}
+			]
+		},
+		{
+			"class": "dark_knight",
+			"level": 10,
+			"at": [9, 4],
+			"behavior": "guard"
+		},
+		{
+			"class": "necromancer",
+			"level": 10,
+			"at": [13, 5],
+			"unless": "relic_found"
+		},
+		{
+			"class": "cultist",
+			"level": 10,
+			"at": [8, 9]
+		},
+		{
+			"class": "crossbowman",
+			"level": 10,
+			"at": [9, 1]
+		},
+		{
+			"class": "harpy",
+			"level": 10,
+			"at": [14, 9],
+			"unless": "causeway_crossed"
+		},
+		{
+			"class": "lancer",
+			"level": 10,
+			"at": [15, 0],
+			"unless": "harbour_won"
+		},
+		{
+			"class": "skeleton",
+			"level": 10,
+			"at": [12, 6],
+			"unless": "barrows_quiet"
+		},
+		{
+			"class": "raider",
+			"level": 10,
+			"at": [5, 9],
+			"unless": "ashford_stands"
+		}
+	],
+	"commander": "aggressive",
+	"events": [
+		{
+			"id": "herald",
+			"when": {
+				"type": "turn",
+				"turn": 1
+			},
+			"then": [
+				{
+					"type": "say",
+					"lines": [
+						[
+							"The Herald",
+							"My king was a husk. I am not. Kneel, and the crown may let you serve."
+						],
+						[
+							"Aldric",
+							"We have knelt to nobody since the keep. We will not start with you."
+						]
+					]
+				}
+			]
+		},
+		{
+			"id": "guard",
+			"when": {
+				"type": "enters",
+				"area": [
+					[11, 1],
+					[15, 8]
+				],
+				"team": "player"
+			},
+			"then": [
+				{
+					"type": "orders",
+					"behavior": "aggressive"
+				}
+			]
+		}
+	],
+	"objective": {
+		"type": "defeat_leader"
+	},
+	"sets": [
+		"crown_broken"
+	],
+	"reward": {
+		"gold": 800
+	},
+	"objects": [
+		{
+			"type": "ladder",
+			"at": [10, 6]
+		},
+		{
+			"type": "ballista",
+			"at": [13, 7]
+		}
+	]
+}

@@ -333,5 +333,7 @@
 		"equipment": {"weapon": "hand_axe", "armor": "leather_vest"},
 		"priority": 90, "caution": 30,
 		"skills": {"reckless_swing": 1, "war_cry": 4}
-	}
+	},
+	"herald": {"name": "Herald", "glyph": "HE", "description": "The Hollow King's voice, now wearing his crown.", "base": {"hp": 56, "sp": 18, "attack": 10, "magic": 7, "defense": 5, "resistance": 4, "movement": 4}, "growth": {"hp": 340, "sp": 80, "attack": 100, "magic": 60, "defense": 50, "resistance": 50}, "weapons": ["greatsword"], "armour": ["heavy"], "equipment": {"weapon": "hollow_blade"}, "priority": 170, "caution": 15, "skills": {"cleave": 1, "dread_strike": 1}},
+	"crowned_herald": {"name": "Crowned Herald", "glyph": "CH", "description": "What the Hollow Crown makes of a man who wants it.", "base": {"hp": 44, "sp": 24, "attack": 5, "magic": 11, "defense": 3, "resistance": 7, "movement": 5}, "growth": {"hp": 280, "sp": 100, "attack": 30, "magic": 120, "defense": 30, "resistance": 70}, "weapons": ["spirit"], "armour": [], "equipment": {"weapon": "grave_touch"}, "priority": 170, "caution": 10, "skills": {"soul_storm": 1, "blood_bolt": 1, "raise_dead": 1}}
 }

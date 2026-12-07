@@ -1,0 +1,111 @@
+{
+	"name": "Greyhaven Harbour",
+	"briefing": "The Herald of the Crown means to sail north with the Hollow Crown. His captain holds the harbour island while the ship is loaded. Take the island and the ship never leaves.",
+	"map": [
+		"..f.....wwwwwww",
+		"........w.....w",
+		"..h.....=.....w",
+		"........w..+..w",
+		"..p.....w.....w",
+		"........==...ww",
+		"..f.....w.....w",
+		"........w..h..w",
+		"..f.....=.....w",
+		".....h..wwwwwww"
+	],
+	"deployment": [
+		[0, 3],
+		[0, 4],
+		[0, 5],
+		[0, 6],
+		[1, 4],
+		[1, 5]
+	],
+	"enemies": [
+		{
+			"name": "Captain Voss",
+			"class": "dark_knight",
+			"level": 9,
+			"at": [11, 4],
+			"behavior": "guard",
+			"leader": true
+		},
+		{
+			"class": "crossbowman",
+			"level": 9,
+			"at": [10, 2]
+		},
+		{
+			"class": "crossbowman",
+			"level": 9,
+			"at": [10, 7]
+		},
+		{
+			"class": "cultist",
+			"level": 9,
+			"at": [12, 6]
+		},
+		{
+			"class": "lancer",
+			"level": 9,
+			"at": [5, 1]
+		},
+		{
+			"class": "harpy",
+			"level": 9,
+			"at": [6, 8]
+		}
+	],
+	"weather": "rain",
+	"commander": "defensive",
+	"events": [
+		{
+			"id": "voss",
+			"when": {
+				"type": "turn",
+				"turn": 1
+			},
+			"then": [
+				{
+					"type": "say",
+					"lines": [
+						[
+							"Captain Voss",
+							"Load faster! The crown sails with the tide, with or without you."
+						],
+						[
+							"Aldric",
+							"Then we take the tide from him."
+						]
+					]
+				}
+			]
+		}
+	],
+	"objective": {
+		"type": "defeat_leader"
+	},
+	"sets": [
+		"harbour_won"
+	],
+	"reward": {
+		"gold": 350,
+		"items": {
+			"ether": 1
+		}
+	},
+	"objects": [
+		{
+			"type": "ballista",
+			"at": [12, 2]
+		},
+		{
+			"type": "chest",
+			"at": [3, 8],
+			"items": {
+				"great_potion": 1
+			},
+			"gold": 80
+		}
+	]
+}

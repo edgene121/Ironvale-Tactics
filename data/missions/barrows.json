@@ -1,0 +1,148 @@
+{
+	"name": "The Barrow Downs",
+	"briefing": "With the mines sealed, the crown's dead have nowhere to rise but the old barrows. Hold the shrine on the downs until dawn, and they sink back for good.",
+	"map": [
+		"h....h.....h..h",
+		"..............h",
+		"...hh....hh....",
+		"...h......h....",
+		".......+.......",
+		"...............",
+		"...h......h....",
+		"...hh....hh....",
+		"..............h",
+		"h....h.....h..h"
+	],
+	"deployment": [
+		[6, 4],
+		[8, 4],
+		[7, 3],
+		[7, 5],
+		[6, 5],
+		[8, 3]
+	],
+	"enemies": [
+		{
+			"class": "skeleton",
+			"level": 9,
+			"at": [0, 1]
+		},
+		{
+			"class": "skeleton",
+			"level": 9,
+			"at": [14, 4]
+		},
+		{
+			"class": "skeleton",
+			"level": 9,
+			"at": [1, 8]
+		},
+		{
+			"class": "necromancer",
+			"level": 9,
+			"at": [13, 8]
+		}
+	],
+	"reinforcements": [
+		{
+			"turn": 3,
+			"enemies": [
+				{
+					"class": "skeleton",
+					"level": 9,
+					"at": [0, 4]
+				},
+				{
+					"class": "skeleton",
+					"level": 9,
+					"at": [14, 1]
+				},
+				{
+					"class": "harpy",
+					"level": 9,
+					"at": [7, 0]
+				}
+			]
+		},
+		{
+			"turn": 5,
+			"enemies": [
+				{
+					"class": "dark_knight",
+					"level": 9,
+					"at": [14, 5]
+				},
+				{
+					"class": "necromancer",
+					"level": 9,
+					"at": [0, 5]
+				}
+			]
+		}
+	],
+	"weather": "fog",
+	"commander": "aggressive",
+	"events": [
+		{
+			"id": "dusk",
+			"when": {
+				"type": "turn",
+				"turn": 1
+			},
+			"then": [
+				{
+					"type": "say",
+					"lines": [
+						[
+							"Dessa",
+							"The ground is cold under my feet. They are coming up from every barrow."
+						]
+					]
+				}
+			]
+		},
+		{
+			"id": "last",
+			"when": {
+				"type": "turn",
+				"turn": 6
+			},
+			"then": [
+				{
+					"type": "say",
+					"lines": [
+						[
+							"Edric",
+							"One more night-hour. The sky is already greying."
+						]
+					]
+				}
+			]
+		}
+	],
+	"objective": {
+		"type": "survive",
+		"turns": 7
+	},
+	"sets": [
+		"barrows_quiet"
+	],
+	"reward": {
+		"gold": 300,
+		"items": {
+			"remedy": 2
+		}
+	},
+	"objects": [
+		{
+			"type": "trap",
+			"at": [4, 4],
+			"team": "player"
+		},
+		{
+			"type": "trap",
+			"at": [10, 4],
+			"team": "player"
+		}
+	]
+}

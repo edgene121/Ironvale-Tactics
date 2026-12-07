@@ -1,0 +1,122 @@
+{
+	"name": "The Pyres",
+	"briefing": "Nobody came for Ashford's people, and the cult has built pyres for them on the dry heath. Reach the pyre stone before the fires are lit. The grass will burn like tinder.",
+	"map": [
+		"gggg....gggg...",
+		"gg..ggg...gg...",
+		"....ggg.....+..",
+		"..gg....gg.....",
+		"gggg....gggg...",
+		"..gg....gg.....",
+		"....ggg........",
+		"gg..ggg...gg...",
+		"gggg....gggg...",
+		"..............."
+	],
+	"deployment": [
+		[0, 2],
+		[1, 2],
+		[0, 3],
+		[1, 3],
+		[0, 5],
+		[1, 5]
+	],
+	"enemies": [
+		{
+			"class": "cultist",
+			"level": 9,
+			"at": [10, 3]
+		},
+		{
+			"class": "cultist",
+			"level": 9,
+			"at": [11, 6]
+		},
+		{
+			"class": "crossbowman",
+			"level": 9,
+			"at": [13, 1]
+		},
+		{
+			"class": "dark_knight",
+			"level": 9,
+			"at": [12, 3],
+			"behavior": "guard"
+		},
+		{
+			"class": "harpy",
+			"level": 9,
+			"at": [9, 9]
+		},
+		{
+			"class": "warg",
+			"level": 9,
+			"at": [6, 9]
+		}
+	],
+	"weather": "dry",
+	"commander": "opportunist",
+	"events": [
+		{
+			"id": "smoke",
+			"when": {
+				"type": "turn",
+				"turn": 1
+			},
+			"then": [
+				{
+					"type": "say",
+					"lines": [
+						[
+							"Brenna",
+							"Smoke on the ridge. We are nearly too late."
+						]
+					]
+				}
+			]
+		},
+		{
+			"id": "lit",
+			"when": {
+				"type": "turn",
+				"turn": 6
+			},
+			"then": [
+				{
+					"type": "say",
+					"lines": [
+						[
+							"Aldric",
+							"They are lighting the first pyre. Run!"
+						]
+					]
+				}
+			]
+		}
+	],
+	"objective": {
+		"type": "reach",
+		"cell": [12, 2],
+		"turn_limit": 9
+	},
+	"sets": [
+		"pyres_doused"
+	],
+	"reward": {
+		"gold": 250,
+		"items": {
+			"remedy": 1
+		}
+	},
+	"objects": [
+		{
+			"type": "chest",
+			"at": [7, 0],
+			"gold": 120
+		},
+		{
+			"type": "trap",
+			"at": [8, 4]
+		}
+	]
+}

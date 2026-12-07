@@ -25,5 +25,6 @@
 	"weather": "dry",
 	"commander": "opportunist",
 	"objective": {"type": "rout"},
+	"sets": ["ashford_saved"],
 	"reward": {"gold": 200, "recruits": [{"name": "Fenn", "class": "archer", "level": 6, "equipment": {"weapon": "long_bow"}}]}
 }

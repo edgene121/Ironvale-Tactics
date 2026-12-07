@@ -18,8 +18,9 @@ const Unit := preload("res://scripts/unit.gd")
 ## Saves from version 1 onward load; fields added since then are optional.
 ## Version 3 records whose turn a saved battle stopped in, and the scripted
 ## events that have happened. Version 4 adds the state of the map's objects,
-## the gold found in chests and what foes have carried off.
-const VERSION := 4
+## the gold found in chests and what foes have carried off. Version 5 records
+## the ending a finished campaign reached.
+const VERSION := 5
 const AUTOSAVE := "auto"
 const MANUAL_SLOTS: Array[String] = ["1", "2", "3"]
 const DEFAULT_DIRECTORY := "user://saves"
@@ -124,6 +125,7 @@ static func encode(campaign: Campaign, battle: Battle = null) -> Dictionary:
 			"trained": campaign.trained,
 			"hired": campaign.hired,
 			"mode": campaign.mode.id if campaign.mode != null else "",
+			"ending": campaign.ending_id,
 		},
 	}
 	if battle != null:
@@ -352,8 +354,21 @@ func _decode_campaign(reader: Reader) -> Campaign:
 	for hire_name in campaign.hired:
 		if data.camp_rules == null or data.camp_rules.mercenary(hire_name) == null:
 			reader.error("nobody called '%s' is for hire" % hire_name)
+	_decode_ending(reader, campaign)
 	reader.finish()
 	return campaign
+
+
+## Saves from before version 5 finished the campaign without an ending, which
+## is then worked out from the company as it stands.
+func _decode_ending(reader: Reader, campaign: Campaign) -> void:
+	campaign.ending_id = reader.text("ending", "")
+	if campaign.ending_id != "" and (not campaign.is_complete() or data.route.ending(campaign.ending_id) == null):
+		reader.error("'%s' is not an ending this campaign could have reached" % campaign.ending_id)
+		campaign.ending_id = ""
+	if campaign.is_complete() and campaign.ending_id == "":
+		var reached := data.route.ending_for(campaign)
+		campaign.ending_id = reached.id if reached != null else ""
 
 
 ## Null when the entry is too broken to build a character from.

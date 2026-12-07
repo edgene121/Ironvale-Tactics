@@ -121,7 +121,7 @@ func _read_campaign(reader: Reader) -> void:
 		if items[id].price <= 0:
 			reader.error("'%s' has no price, so the shop cannot sell it" % id)
 		shop[items[id]] = stock[id]
-	route.read(reader, missions)
+	route.read(reader, missions, bond_rules)
 	for mission in route.all_missions():
 		mission_order.append(mission.id)
 	reader.finish()
