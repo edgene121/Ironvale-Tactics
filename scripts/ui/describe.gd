@@ -79,7 +79,8 @@ static func effect(entry: Defs.EffectDef) -> String:
 	return entry.kind
 
 
-## A multi-line account of an action, with the range `actor` would have.
+## A multi-line account of an action, with the range `actor` would have, or
+## "weapon range" with no actor.
 static func action(entry: Defs.ActionDef, actor: Unit) -> String:
 	var lines: Array[String] = [entry.name]
 	if entry.description != "":
@@ -87,6 +88,8 @@ static func action(entry: Defs.ActionDef, actor: Unit) -> String:
 	var facts: Array[String] = []
 	if entry.target == "self":
 		facts.append("Centred on the user")
+	elif actor == null and entry.uses_weapon_range:
+		facts.append("Weapon range")
 	else:
 		var reach := Actions.range_of(actor, entry)
 		facts.append("Range " + span(reach.x, reach.y))
@@ -358,3 +361,78 @@ static func promotion_paths(character: Character) -> String:
 		return ""
 	var names := character.class_def.promotions.map(func(option: Variant) -> String: return option.name)
 	return "Promotion: %s at level %d" % [" or ".join(PackedStringArray(names)), Character.PROMOTION_LEVEL]
+
+
+## A codex page for a class: where it comes from, stats, growth, how it moves,
+## what it fights with and the skills it learns.
+static func class_sheet(entry: Defs.ClassDef) -> Array[String]:
+	var lines: Array[String] = [entry.description]
+	if entry.base_class != null:
+		lines.append("Advanced class of the %s: %s" % [entry.base_class.name.to_lower(), modifiers(entry.bonus)])
+	else:
+		var stats: Array[String] = []
+		for stat in Defs.STATS:
+			stats.append("%s %d" % [STAT_NAMES[stat], entry.base.get(stat, 0)])
+		lines.append("At level 1: " + ", ".join(stats))
+	var growth: Array[String] = []
+	for stat in Defs.STATS:
+		if entry.growth.get(stat, 0) > 0:
+			growth.append("%s %s" % [STAT_NAMES[stat], _hundredths(entry.growth[stat])])
+	if not growth.is_empty():
+		lines.append("Growth per level: " + ", ".join(growth))
+	var moves := "Flies over any ground" if entry.move_type == Defs.FLYING else "Moves on %s" % entry.move_type
+	if entry.mount != null:
+		moves += "; rides a %s (%s)" % [entry.mount.name.to_lower(), modifiers(entry.mount.modifiers)]
+	lines.append(moves)
+	if not entry.weapons.is_empty():
+		lines.append("Weapons: %s. Armour: %s." % [", ".join(entry.weapons), ", ".join(entry.armour) if not entry.armour.is_empty() else "none"])
+	for learned in entry.learnset:
+		var skill: Defs.ActionDef = learned["skill"]
+		lines.append("Level %d: %s (%d SP)" % [learned["level"], skill.name, skill.cost])
+	if not entry.promotions.is_empty():
+		var names := entry.promotions.map(func(option: Variant) -> String: return option.name)
+		lines.append("Advances to %s at level %d" % [" or ".join(PackedStringArray(names)), Character.PROMOTION_LEVEL])
+	return lines
+
+
+## A codex page for a condition.
+static func status_sheet(entry: Defs.StatusDef) -> Array[String]:
+	var lines: Array[String] = [entry.description]
+	lines.append("%s, lasts %d turn(s), shown as %s" % ["An ailment" if entry.harmful else "A blessing", entry.duration, entry.badge])
+	if not entry.modifiers.is_empty():
+		lines.append(modifiers(entry.modifiers))
+	if entry.hp_per_turn < 0:
+		lines.append("%d damage at the start of each of the bearer's turns" % -entry.hp_per_turn)
+	elif entry.hp_per_turn > 0:
+		lines.append("Restores %d HP at the start of each of the bearer's turns" % entry.hp_per_turn)
+	if entry.blocks.has("act"):
+		lines.append("The bearer cannot act")
+	else:
+		for blocked in entry.blocks:
+			lines.append("The bearer cannot %s" % {"move": "move", "skill": "use skills"}[blocked])
+	return lines
+
+
+## A codex page for ground: what it costs each way of moving, and what it does.
+static func terrain_sheet(entry: Defs.TerrainDef, terrain: Dictionary) -> Array[String]:
+	var lines: Array[String] = []
+	var costs: Array[String] = []
+	for move_type in Defs.MOVE_TYPES:
+		var cost := entry.cost_for(move_type)
+		costs.append("%s %s" % [move_type, str(cost) if cost > 0 else "closed"])
+	lines.append("Movement: " + ", ".join(costs) + ", flying 1")
+	if entry.defense != 0:
+		lines.append("Cover: %+d defense" % entry.defense)
+	if entry.height > 0:
+		lines.append("High ground: striking down from it hits harder")
+	if entry.heal > 0:
+		lines.append("Restores %d HP to a unit that starts its turn here" % entry.heal)
+	if entry.flammable:
+		lines.append("Burns, and leaves %s" % _terrain_name(entry.burns_into, terrain))
+	if entry.durability > 0:
+		lines.append("Breaks after %d damage into %s" % [entry.durability, _terrain_name(entry.breaks_into, terrain)])
+	return lines
+
+
+static func _terrain_name(symbol: String, terrain: Dictionary) -> String:
+	return terrain[symbol].name.to_lower() if terrain.has(symbol) else symbol

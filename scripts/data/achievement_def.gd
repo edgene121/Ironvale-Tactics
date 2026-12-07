@@ -8,14 +8,15 @@ extends RefCounted
 ## (missions won in a campaign), "ending" (an ending reached; `ending` empty
 ## for any), "ironman" (an ironman campaign finished), "promotions",
 ## "bonds" (pairs at the top rank), "talents" (talents learned across the
-## company), "skirmishes" (skirmishes won, ever) and "maps" (maps saved).
+## company), "skirmishes" (skirmishes won, ever), "maps" (maps saved) and
+## "codex" (codex entries found, ever).
 
 const Hall := preload("res://scripts/campaign/hall.gd")
 const Reader := preload("res://scripts/data/data_reader.gd")
 
 const KINDS: Array[String] = [
 	"hero", "company", "battle", "flawless", "missions", "ending", "ironman", "promotions", "bonds", "talents",
-	"skirmishes", "maps",
+	"skirmishes", "maps", "codex",
 ]
 ## Kinds that need a stat, and kinds that count up to a total.
 const WITH_STAT: Array[String] = ["hero", "company", "battle"]
@@ -89,6 +90,8 @@ func progress(context: Dictionary) -> Vector2i:
 			reached = context.get("skirmish_wins", 0)
 		"maps":
 			reached = context.get("maps", 0)
+		"codex":
+			reached = context.get("codex", 0)
 	return Vector2i(mini(reached, total), total)
 
 

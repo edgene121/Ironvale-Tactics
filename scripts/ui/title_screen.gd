@@ -32,6 +32,7 @@ func _ready() -> void:
 		UiKit.button("Load game", open_load_dialog),
 		skirmish,
 		UiKit.button("Hall of heroes", go.bind("hall", "title"), "Lifetime deeds of the open campaign's heroes, and achievements"),
+		UiKit.button("Codex", go.bind("codex", "title"), "What has been met so far: classes, skills, conditions, equipment, ground and weather"),
 		UiKit.button("Settings", go.bind("settings", "title"), "Interface scale, team colours, animation speed and keys"),
 		UiKit.button("How to play", func() -> void: open(HelpDialog.new())),
 		UiKit.button("Quit", go.bind("quit")),

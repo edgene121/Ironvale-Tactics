@@ -82,6 +82,7 @@ func finish_mission(battle: Battle) -> Campaign.Report:
 		else:
 			autosave()
 	report.record = battle.record
+	update_codex(battle)
 	var won := battle.winner() == Unit.Team.PLAYER
 	if won and battle.mission_id == "":
 		profile.skirmish_wins += 1
@@ -98,6 +99,20 @@ func check_achievements(record: RefCounted = null, won := false) -> Array[GameDa
 		company = skirmish.company
 	var situation := profile.context(company, record, won, maps.maps().size())
 	return profile.award(data.achievement_list(), situation)
+
+
+## Notes in the codex what `battle` showed, if given, and what the open
+## campaign holds, saving the profile when anything was new. Returns how many
+## entries were new.
+func update_codex(battle: Battle = null) -> int:
+	var found := 0
+	if battle != null:
+		found += profile.codex.note_battle(battle)
+	if campaign != null:
+		found += profile.codex.note_company(campaign)
+	if found > 0:
+		profile.save()
+	return found
 
 
 ## Whether the player may save, load or restart by hand: not in an ironman

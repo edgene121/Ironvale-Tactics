@@ -1,13 +1,16 @@
 extends RefCounted
 ## What belongs to the player rather than to one campaign: achievements
-## earned and skirmishes won, ever. Kept in a small file beside the saves.
+## earned, skirmishes won and what the codex has found, ever. Kept in a small
+## file beside the saves.
 
 const AchievementDef := preload("res://scripts/data/achievement_def.gd")
+const Codex := preload("res://scripts/campaign/codex.gd")
 
 var path: String
 ## Achievement id -> when it was earned, in seconds since 1970.
 var earned := {}
 var skirmish_wins := 0
+var codex := Codex.new()
 
 
 func _init(profile_path: String) -> void:
@@ -20,6 +23,7 @@ func _init(profile_path: String) -> void:
 func load_file() -> void:
 	earned.clear()
 	skirmish_wins = 0
+	codex.clear()
 	if not FileAccess.file_exists(path):
 		return
 	var parser := JSON.new()
@@ -32,6 +36,7 @@ func load_file() -> void:
 		for id: String in listed:
 			earned[id] = int(listed[id])
 	skirmish_wins = maxi(int(saved.get("skirmish_wins", 0)), 0)
+	codex.apply_dict(saved.get("codex", {}))
 
 
 func save() -> Error:
@@ -41,15 +46,21 @@ func save() -> Error:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	if file == null:
 		return FileAccess.get_open_error()
-	file.store_string(JSON.stringify({"achievements": earned, "skirmish_wins": skirmish_wins}, "\t"))
+	file.store_string(JSON.stringify({
+		"achievements": earned, "skirmish_wins": skirmish_wins, "codex": codex.to_dict(),
+	}, "\t"))
 	file.close()
 	return OK
 
 
 ## What achievements are judged by: the campaign (or null), the battle just
-## decided and whether it was won, skirmishes won and maps saved.
+## decided and whether it was won, skirmishes won, maps saved and codex entries
+## found.
 func context(campaign: RefCounted, record: RefCounted = null, won := false, maps := 0) -> Dictionary:
-	return {"campaign": campaign, "record": record, "won": won, "skirmish_wins": skirmish_wins, "maps": maps}
+	return {
+		"campaign": campaign, "record": record, "won": won, "skirmish_wins": skirmish_wins, "maps": maps,
+		"codex": codex.count(),
+	}
 
 
 ## Earns every achievement of `definitions` that `situation` now meets.

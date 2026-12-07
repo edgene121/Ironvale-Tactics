@@ -25,5 +25,7 @@
 	"in_arms": {"name": "Sworn in Arms", "description": "Have three pairs at the highest bond rank.", "kind": "bonds", "total": 3},
 	"well_taught": {"name": "Well Taught", "description": "Learn ten talents across the company.", "kind": "talents", "total": 10},
 	"skirmisher": {"name": "Skirmisher", "description": "Win five skirmishes.", "kind": "skirmishes", "total": 5},
-	"cartographer": {"name": "Cartographer", "description": "Save a map drawn in the editor.", "kind": "maps", "total": 1}
+	"cartographer": {"name": "Cartographer", "description": "Save a map drawn in the editor.", "kind": "maps", "total": 1},
+	"well_read": {"name": "Well Read", "description": "Find fifty entries of the codex.", "kind": "codex", "total": 50},
+	"loremaster": {"name": "Loremaster", "description": "Find a hundred and twenty entries of the codex.", "kind": "codex", "total": 120}
 }

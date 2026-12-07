@@ -4,6 +4,7 @@ extends Control
 const BattleScreen := preload("res://scripts/ui/battle_screen.gd")
 const CampScreen := preload("res://scripts/ui/camp_screen.gd")
 const CampaignScreen := preload("res://scripts/ui/campaign_screen.gd")
+const CodexScreen := preload("res://scripts/ui/codex_screen.gd")
 const CompanyScreen := preload("res://scripts/ui/company_screen.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
 const HallScreen := preload("res://scripts/ui/hall_screen.gd")
@@ -72,6 +73,8 @@ func show_screen(destination: String, payload: Variant = null) -> void:
 			next = MapEditorScreen.new(session, payload)
 		"hall":
 			next = HallScreen.new(session, payload)
+		"codex":
+			next = CodexScreen.new(session, payload)
 		"settings":
 			next = SettingsScreen.new(session, payload)
 		"quit":
