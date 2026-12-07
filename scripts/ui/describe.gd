@@ -28,6 +28,20 @@ static func modifiers(changes: Dictionary) -> String:
 	return ", ".join(parts)
 
 
+## What a talent gives and needs: "Attack +2. Needs Zeal."
+static func talent(entry: RefCounted) -> String:
+	var parts: Array[String] = []
+	if not entry.modifiers.is_empty():
+		parts.append(modifiers(entry.modifiers) + ".")
+	if entry.skill != null:
+		parts.append("Teaches %s (%d SP): %s" % [entry.skill.name, entry.skill.cost, entry.skill.description])
+	if not entry.requires.is_empty():
+		parts.append("Needs %s." % " and ".join(PackedStringArray(entry.requires.map(
+			func(talent_id: String) -> String: return talent_id.capitalize()
+		))))
+	return " ".join(parts)
+
+
 static func span(low: int, high: int) -> String:
 	return str(low) if low == high else "%d-%d" % [low, high]
 

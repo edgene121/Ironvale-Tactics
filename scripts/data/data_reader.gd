@@ -28,6 +28,13 @@ func error_count() -> int:
 	return _errors.size()
 
 
+## The fields present, in the order they were written.
+func keys() -> Array[String]:
+	var result: Array[String] = []
+	result.assign(_source.keys())
+	return result
+
+
 func has(key: String) -> bool:
 	return _source.has(key)
 

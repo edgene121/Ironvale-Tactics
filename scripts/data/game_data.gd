@@ -10,13 +10,14 @@ const BondRules := preload("res://scripts/data/bond_rules.gd")
 const CampRules := preload("res://scripts/data/camp_rules.gd")
 const ObjectRules := preload("res://scripts/data/object_rules.gd")
 const SkirmishRules := preload("res://scripts/data/skirmish_rules.gd")
+const TalentRules := preload("res://scripts/data/talent_rules.gd")
 
 const DIRECTORY := "res://data"
 ## The difficulty a campaign has unless another is chosen.
 const DEFAULT_DIFFICULTY := "normal"
 const TABLES: Array[String] = [
 	"terrain", "weather", "statuses", "skills", "items", "classes", "bonds", "skirmish", "camp",
-	"difficulty", "commanders", "objects",
+	"difficulty", "commanders", "objects", "talents",
 ]
 
 ## Null when the tables given had none, as in tests that do not need them.
@@ -24,6 +25,7 @@ var bond_rules: BondRules
 var skirmish_rules: SkirmishRules
 var camp_rules: CampRules
 var object_rules: ObjectRules
+var talent_rules: TalentRules
 var terrain := {}
 ## Weather id -> WeatherDef.
 var weather := {}
@@ -86,6 +88,11 @@ func load_tables(tables: Dictionary) -> bool:
 		)
 	if tables.has("camp"):
 		camp_rules = CampRules.new(Reader.new(tables["camp"], "camp", errors), items, classes)
+	if tables.has("talents"):
+		talent_rules = TalentRules.new(Reader.new(tables["talents"], "talents", errors), classes, skills)
+		for class_id: String in talent_rules.trees:
+			if classes.has(class_id):
+				classes[class_id].talents = talent_rules.trees[class_id]
 	if tables.has("objects"):
 		object_rules = ObjectRules.new(Reader.new(tables["objects"], "objects", errors), statuses, terrain)
 	_parse(tables, "missions", missions, MissionDef.new.bind(terrain, classes, items, weather, commanders, object_rules))

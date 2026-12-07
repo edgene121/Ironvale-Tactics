@@ -21,6 +21,10 @@ class Advance:
 var name: String
 var class_def: Defs.ClassDef
 var level := 1
+## Ids of talents learned in the advanced class, in the order learned, and
+## points not yet spent on talents.
+var talents: Array[String] = []
+var talent_points := 0
 ## Experience towards the next level.
 var xp := 0
 ## Slot -> ItemDef.
@@ -44,15 +48,74 @@ func clone() -> RefCounted:
 	copy.equipment = equipment.duplicate()
 	copy.xp = xp
 	copy.promoted_at = promoted_at
+	copy.talents = talents.duplicate()
+	copy.talent_points = talent_points
 	return copy
 
 
-## A stat from class, level and equipment.
+## A stat from class, level, equipment and talents.
 func stat(stat_name: String) -> int:
 	var value := class_def.stat_at(stat_name, level, promoted_at)
 	for slot: String in equipment:
 		value += equipment[slot].modifiers.get(stat_name, 0)
+	for talent in learned_talents():
+		value += talent.modifiers.get(stat_name, 0)
 	return maxi(value, 1 if stat_name == "hp" else 0)
+
+
+## The talent tree of the character's class, or null for a class without one.
+func talent_tree() -> RefCounted:
+	return class_def.talents
+
+
+## The talents learned, as TalentRules.Talent entries.
+func learned_talents() -> Array:
+	var tree := talent_tree()
+	if tree == null:
+		return []
+	return talents.map(func(talent_id: String) -> RefCounted: return tree.talent(talent_id)).filter(
+		func(talent: RefCounted) -> bool: return talent != null
+	)
+
+
+## Why `talent_id` cannot be learned now, or "" when it can.
+func why_not_learn(talent_id: String) -> String:
+	var tree := talent_tree()
+	var talent: RefCounted = tree.talent(talent_id) if tree != null else null
+	if talent == null:
+		return "Not a talent of the %s" % class_def.name
+	if talents.has(talent_id):
+		return "Already learned"
+	for needed: String in talent.requires:
+		if not talents.has(needed):
+			return "Needs %s first" % tree.talent(needed).name
+	if talent_points < talent.cost:
+		return "Needs %d points" % talent.cost
+	return ""
+
+
+func learn_talent(talent_id: String) -> bool:
+	if why_not_learn(talent_id) != "":
+		return false
+	talent_points -= talent_tree().talent(talent_id).cost
+	talents.append(talent_id)
+	return true
+
+
+## Points spent on the talents learned.
+func spent_points() -> int:
+	var total := 0
+	for talent in learned_talents():
+		total += talent.cost
+	return total
+
+
+## Unlearns every talent and gives the points back. Returns the points refunded.
+func unlearn_talents() -> int:
+	var refund := spent_points()
+	talent_points += refund
+	talents.clear()
+	return refund
 
 
 func weapon() -> Defs.ItemDef:
@@ -87,12 +150,15 @@ func advance_since(earlier: int) -> Advance:
 	return advance
 
 
-## Skills learned by the current level.
+## Skills learned by the current level, then those taught by talents.
 func skills() -> Array[Defs.ActionDef]:
 	var result: Array[Defs.ActionDef] = []
 	for entry in class_def.full_learnset():
 		if entry["level"] <= level:
 			result.append(entry["skill"])
+	for talent in learned_talents():
+		if talent.skill != null and not result.has(talent.skill):
+			result.append(talent.skill)
 	return result
 
 

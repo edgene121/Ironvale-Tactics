@@ -19,8 +19,8 @@ const Unit := preload("res://scripts/unit.gd")
 ## Version 3 records whose turn a saved battle stopped in, and the scripted
 ## events that have happened. Version 4 adds the state of the map's objects,
 ## the gold found in chests and what foes have carried off. Version 5 records
-## the ending a finished campaign reached.
-const VERSION := 5
+## the ending a finished campaign reached. Version 6 adds heroes' talents.
+const VERSION := 6
 const AUTOSAVE := "auto"
 const MANUAL_SLOTS: Array[String] = ["1", "2", "3"]
 const DEFAULT_DIRECTORY := "user://saves"
@@ -181,6 +181,10 @@ static func _encode_character(character: Character) -> Dictionary:
 	}
 	if character.promoted_at > 0:
 		result["promoted_at"] = character.promoted_at
+	if not character.talents.is_empty():
+		result["talents"] = character.talents
+	if character.talent_points > 0:
+		result["talent_points"] = character.talent_points
 	return result
 
 
@@ -382,7 +386,23 @@ func _decode_character(reader: Reader) -> Character:
 		character.equipment = character.class_def.read_equipment(reader.child("equipment") as Reader, data.items)
 		if not character.equipment.has("weapon"):
 			reader.error("'%s' has no weapon" % character.name)
+		_decode_talents(reader, character)
 	return character if reader.error_count() == errors_before else null
+
+
+## Talents are relearned in the order saved, each from points given back for
+## the purpose, so a talent out of order or of another class is refused.
+## Saves from before version 6 have none.
+func _decode_talents(reader: Reader, character: Character) -> void:
+	var learned := reader.strings("talents", [])
+	var spare := _bounded(reader, "talent_points", 0, 1_000_000) if reader.has("talent_points") else 0
+	for talent_id in learned:
+		var tree := character.talent_tree()
+		var talent: RefCounted = tree.talent(talent_id) if tree != null else null
+		character.talent_points = talent.cost if talent != null else 0
+		if not character.learn_talent(talent_id):
+			reader.error("%s cannot have learned '%s'" % [character.name, talent_id])
+	character.talent_points = spare
 
 
 func _decode_battle(reader: Reader, campaign: Campaign) -> Battle:

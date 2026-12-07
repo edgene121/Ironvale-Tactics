@@ -75,6 +75,9 @@ func _describe_victory(summary: VBoxContainer) -> void:
 			var names := advance.learned.map(func(skill: Variant) -> String: return skill.name)
 			text += " and learned " + ", ".join(PackedStringArray(names))
 		summary.add_child(UiKit.paragraph(text + "."))
+	for hero_name: String in report.talent_points:
+		var points: int = report.talent_points[hero_name]
+		summary.add_child(UiKit.paragraph("%s earns %d talent %s." % [hero_name, points, "point" if points == 1 else "points"], UiKit.GOOD))
 	_describe_growth(summary)
 
 

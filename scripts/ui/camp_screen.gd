@@ -129,6 +129,42 @@ func _show_training() -> void:
 		var line := UiKit.row()
 		UiKit.add_all(line, [text, button])
 		_training.add_child(line)
+	_show_unlearning()
+
+
+## Heroes with talents can unlearn them all here and spend the points again.
+func _show_unlearning() -> void:
+	var campaign := session.campaign
+	var rules := session.data.talent_rules
+	if rules == null:
+		return
+	_training.add_child(UiKit.label("Talent master", UiKit.ACCENT))
+	_training.add_child(UiKit.paragraph(
+		"%d gold to unlearn every talent of a hero and get the points back." % rules.reset_gold,
+		UiKit.MUTED, UiKit.SMALL_SIZE
+	))
+	for member in campaign.roster:
+		if member.talent_tree() == null:
+			continue
+		var reason := ""
+		if member.talents.is_empty():
+			reason = "No talents learned"
+		elif campaign.gold < rules.reset_gold:
+			reason = "Not enough gold"
+		var button := UiKit.button("Unlearn", unlearn.bind(member), reason)
+		button.disabled = reason != ""
+		var text := UiKit.paragraph("%s  (%d talents, %d points spent)" % [member.name, member.talents.size(), member.spent_points()])
+		text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var line := UiKit.row()
+		UiKit.add_all(line, [text, button])
+		_training.add_child(line)
+
+
+func unlearn(member: Character) -> void:
+	var refund := member.spent_points()
+	if session.campaign.reset_talents(member):
+		_changed()
+		notify("Talent master", "%s unlearns everything and gets %d points back." % [member.name, refund])
 
 
 func _show_hires() -> void:

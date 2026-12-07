@@ -428,6 +428,9 @@ class ClassDef:
 	var _promotions: Array[WeakRef] = []
 	## The animal a unit of this class rides into battle, or null.
 	var mount: MountDef
+	## The talent tree of an advanced class (a TalentRules.TalentTree), linked once
+	## data/talents.json is read; null otherwise.
+	var talents: RefCounted
 
 	func _init(class_id: String, reader: Reader, skills: Dictionary, items: Dictionary) -> void:
 		id = class_id

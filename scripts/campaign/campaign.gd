@@ -36,6 +36,8 @@ class Report:
 	var promotable: Array[String] = []
 	## Material -> number taken from the fallen.
 	var materials := {}
+	## Hero name -> talent points earned.
+	var talent_points := {}
 	## Set for a skirmish, which does not advance the campaign.
 	var skirmish := false
 	## How the battle went, for its report and replay; set by the session.
@@ -264,6 +266,7 @@ func _settle(battle: Battle, report: Report) -> void:
 		var advance := unit.character.advance_since(roster[deployed].level)
 		if advance != null:
 			report.advances.append(advance)
+		_award_talent_points(unit.character, advance, report)
 		roster[deployed] = unit.character
 		deployed += 1
 	inventory = battle.inventory.clone()
@@ -274,6 +277,30 @@ func _settle(battle: Battle, report: Report) -> void:
 	for member in roster:
 		if member.can_promote():
 			report.promotable.append(member.name)
+
+
+## Heroes with a talent tree earn points for the victory and for each level
+## gained in it.
+func _award_talent_points(member: Character, advance: Character.Advance, report: Report) -> void:
+	var rules := data.talent_rules
+	if rules == null or member.talent_tree() == null:
+		return
+	var earned := rules.points_per_victory
+	if advance != null:
+		earned += rules.points_per_level * (advance.to_level - advance.from_level)
+	member.talent_points += earned
+	if earned > 0:
+		report.talent_points[member.name] = earned
+
+
+## Unlearns a hero's talents at camp, for the price the rules set.
+func reset_talents(member: Character) -> bool:
+	var price := data.talent_rules.reset_gold if data.talent_rules != null else 0
+	if member.talents.is_empty() or gold < price:
+		return false
+	gold -= price
+	member.unlearn_talents()
+	return true
 
 
 ## Every foe that fell leaves the materials its class is known for. Summoned

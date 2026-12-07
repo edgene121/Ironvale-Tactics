@@ -1,0 +1,96 @@
+{
+	"points": {"victory": 1, "level": 1},
+	"reset_gold": 100,
+	"trees": {
+		"paladin": [
+			{"id": "steady_seat", "name": "Steady Seat", "description": "Defense +1.", "cost": 1, "modifiers": {"defense": 1}},
+			{"id": "zeal", "name": "Zeal", "description": "Attack +1.", "cost": 1, "modifiers": {"attack": 1}},
+			{"id": "plated_barding", "name": "Plated Barding", "description": "Max HP +4.", "cost": 2, "requires": ["steady_seat"], "modifiers": {"hp": 4}},
+			{"id": "righteous_arm", "name": "Righteous Arm", "description": "Attack +2.", "cost": 2, "requires": ["zeal"], "modifiers": {"attack": 2}},
+			{"id": "thundering_charge", "name": "Thundering Charge", "description": "Learn the skill Thundering Charge.", "cost": 2, "requires": ["steady_seat", "zeal"], "skill": "charge"},
+			{"id": "bulwark_of_faith", "name": "Bulwark of Faith", "description": "Resistance +2.", "cost": 3, "requires": ["plated_barding"], "modifiers": {"resistance": 2}},
+			{"id": "crusader", "name": "Crusader", "description": "Attack +3.", "cost": 3, "requires": ["righteous_arm"], "modifiers": {"attack": 3}}
+		],
+		"sentinel": [
+			{"id": "thick_hide", "name": "Thick Hide", "description": "Max HP +3.", "cost": 1, "modifiers": {"hp": 3}},
+			{"id": "planted_feet", "name": "Planted Feet", "description": "Defense +1.", "cost": 1, "modifiers": {"defense": 1}},
+			{"id": "iron_will", "name": "Iron Will", "description": "Resistance +2.", "cost": 2, "requires": ["thick_hide"], "modifiers": {"resistance": 2}},
+			{"id": "wall_of_shields", "name": "Wall of Shields", "description": "Defense +2.", "cost": 2, "requires": ["planted_feet"], "modifiers": {"defense": 2}},
+			{"id": "hammer_blow", "name": "Hammer Blow", "description": "Learn the skill Hammer Blow.", "cost": 2, "requires": ["thick_hide", "planted_feet"], "skill": "crushing_blow"},
+			{"id": "unbroken", "name": "Unbroken", "description": "Max HP +8.", "cost": 3, "requires": ["iron_will"], "modifiers": {"hp": 8}},
+			{"id": "last_bastion", "name": "Last Bastion", "description": "Defense +3.", "cost": 3, "requires": ["wall_of_shields"], "modifiers": {"defense": 3}}
+		],
+		"ranger": [
+			{"id": "light_step", "name": "Light Step", "description": "Movement +1.", "cost": 1, "modifiers": {"movement": 1}},
+			{"id": "keen_eye", "name": "Keen Eye", "description": "Attack +1.", "cost": 1, "modifiers": {"attack": 1}},
+			{"id": "long_marches", "name": "Long Marches", "description": "Max HP +4.", "cost": 2, "requires": ["light_step"], "modifiers": {"hp": 4}},
+			{"id": "hunter_s_draw", "name": "Hunter's Draw", "description": "Attack +2.", "cost": 2, "requires": ["keen_eye"], "modifiers": {"attack": 2}},
+			{"id": "rallying_horn", "name": "Rallying Horn", "description": "Learn the skill Rallying Horn.", "cost": 2, "requires": ["light_step", "keen_eye"], "skill": "war_cry"},
+			{"id": "pathfinder", "name": "Pathfinder", "description": "Movement +1.", "cost": 3, "requires": ["long_marches"], "modifiers": {"movement": 1}},
+			{"id": "apex_hunter", "name": "Apex Hunter", "description": "Attack +3.", "cost": 3, "requires": ["hunter_s_draw"], "modifiers": {"attack": 3}}
+		],
+		"sniper": [
+			{"id": "steady_breath", "name": "Steady Breath", "description": "Attack +1.", "cost": 1, "modifiers": {"attack": 1}},
+			{"id": "patience", "name": "Patience", "description": "Max SP +2.", "cost": 1, "modifiers": {"sp": 2}},
+			{"id": "hide", "name": "Hide", "description": "Defense +1.", "cost": 2, "requires": ["steady_breath"], "modifiers": {"defense": 1}},
+			{"id": "heavy_draw", "name": "Heavy Draw", "description": "Attack +2.", "cost": 2, "requires": ["patience"], "modifiers": {"attack": 2}},
+			{"id": "piercing_bolt", "name": "Piercing Bolt", "description": "Learn the skill Piercing Bolt.", "cost": 2, "requires": ["steady_breath", "patience"], "skill": "piercing_bolt"},
+			{"id": "perch", "name": "Perch", "description": "Resistance +2.", "cost": 3, "requires": ["hide"], "modifiers": {"resistance": 2}},
+			{"id": "killing_shot", "name": "Killing Shot", "description": "Attack +3.", "cost": 3, "requires": ["heavy_draw"], "modifiers": {"attack": 3}}
+		],
+		"assassin": [
+			{"id": "quiet_feet", "name": "Quiet Feet", "description": "Movement +1.", "cost": 1, "modifiers": {"movement": 1}},
+			{"id": "sharp_edge", "name": "Sharp Edge", "description": "Attack +1.", "cost": 1, "modifiers": {"attack": 1}},
+			{"id": "poisoner_s_craft", "name": "Poisoner's Craft", "description": "Max SP +2.", "cost": 2, "requires": ["quiet_feet"], "modifiers": {"sp": 2}},
+			{"id": "vital_strikes", "name": "Vital Strikes", "description": "Attack +2.", "cost": 2, "requires": ["sharp_edge"], "modifiers": {"attack": 2}},
+			{"id": "dark_hex", "name": "Dark Hex", "description": "Learn the skill Dark Hex.", "cost": 2, "requires": ["quiet_feet", "sharp_edge"], "skill": "hex"},
+			{"id": "vanish", "name": "Vanish", "description": "Defense +2.", "cost": 3, "requires": ["poisoner_s_craft"], "modifiers": {"defense": 2}},
+			{"id": "death_s_hand", "name": "Death's Hand", "description": "Attack +3.", "cost": 3, "requires": ["vital_strikes"], "modifiers": {"attack": 3}}
+		],
+		"duelist": [
+			{"id": "footwork", "name": "Footwork", "description": "Defense +1.", "cost": 1, "modifiers": {"defense": 1}},
+			{"id": "riposte", "name": "Riposte", "description": "Attack +1.", "cost": 1, "modifiers": {"attack": 1}},
+			{"id": "endurance", "name": "Endurance", "description": "Max HP +4.", "cost": 2, "requires": ["footwork"], "modifiers": {"hp": 4}},
+			{"id": "flourish", "name": "Flourish", "description": "Attack +2.", "cost": 2, "requires": ["riposte"], "modifiers": {"attack": 2}},
+			{"id": "lunge", "name": "Lunge", "description": "Learn the skill Lunge.", "cost": 2, "requires": ["footwork", "riposte"], "skill": "lunge"},
+			{"id": "parry", "name": "Parry", "description": "Defense +2.", "cost": 3, "requires": ["endurance"], "modifiers": {"defense": 2}},
+			{"id": "master_blade", "name": "Master Blade", "description": "Attack +3.", "cost": 3, "requires": ["flourish"], "modifiers": {"attack": 3}}
+		],
+		"priest": [
+			{"id": "devotion", "name": "Devotion", "description": "Max SP +2.", "cost": 1, "modifiers": {"sp": 2}},
+			{"id": "calm", "name": "Calm", "description": "Resistance +1.", "cost": 1, "modifiers": {"resistance": 1}},
+			{"id": "grace", "name": "Grace", "description": "Magic +2.", "cost": 2, "requires": ["devotion"], "modifiers": {"magic": 2}},
+			{"id": "pilgrim_s_strength", "name": "Pilgrim's Strength", "description": "Max HP +4.", "cost": 2, "requires": ["calm"], "modifiers": {"hp": 4}},
+			{"id": "holy_strike", "name": "Holy Strike", "description": "Learn the skill Holy Strike.", "cost": 2, "requires": ["devotion", "calm"], "skill": "holy_strike"},
+			{"id": "saint_s_patience", "name": "Saint's Patience", "description": "Max SP +4.", "cost": 3, "requires": ["grace"], "modifiers": {"sp": 4}},
+			{"id": "miracle_worker", "name": "Miracle Worker", "description": "Magic +3.", "cost": 3, "requires": ["pilgrim_s_strength"], "modifiers": {"magic": 3}}
+		],
+		"templar": [
+			{"id": "armoured_faith", "name": "Armoured Faith", "description": "Defense +1.", "cost": 1, "modifiers": {"defense": 1}},
+			{"id": "fervour", "name": "Fervour", "description": "Magic +1.", "cost": 1, "modifiers": {"magic": 1}},
+			{"id": "crusade", "name": "Crusade", "description": "Attack +2.", "cost": 2, "requires": ["armoured_faith"], "modifiers": {"attack": 2}},
+			{"id": "sacred_ward", "name": "Sacred Ward", "description": "Resistance +2.", "cost": 2, "requires": ["fervour"], "modifiers": {"resistance": 2}},
+			{"id": "bulwark", "name": "Bulwark", "description": "Learn the skill Bulwark.", "cost": 2, "requires": ["armoured_faith", "fervour"], "skill": "bulwark"},
+			{"id": "iron_vow", "name": "Iron Vow", "description": "Max HP +8.", "cost": 3, "requires": ["crusade"], "modifiers": {"hp": 8}},
+			{"id": "judgement", "name": "Judgement", "description": "Magic +3.", "cost": 3, "requires": ["sacred_ward"], "modifiers": {"magic": 3}}
+		],
+		"sorcerer": [
+			{"id": "focus", "name": "Focus", "description": "Magic +1.", "cost": 1, "modifiers": {"magic": 1}},
+			{"id": "deep_well", "name": "Deep Well", "description": "Max SP +2.", "cost": 1, "modifiers": {"sp": 2}},
+			{"id": "warding_sigils", "name": "Warding Sigils", "description": "Resistance +2.", "cost": 2, "requires": ["focus"], "modifiers": {"resistance": 2}},
+			{"id": "overchannel", "name": "Overchannel", "description": "Magic +2.", "cost": 2, "requires": ["deep_well"], "modifiers": {"magic": 2}},
+			{"id": "miasma", "name": "Miasma", "description": "Learn the skill Miasma.", "cost": 2, "requires": ["focus", "deep_well"], "skill": "miasma"},
+			{"id": "arcane_reserve", "name": "Arcane Reserve", "description": "Max SP +4.", "cost": 3, "requires": ["warding_sigils"], "modifiers": {"sp": 4}},
+			{"id": "archmage", "name": "Archmage", "description": "Magic +3.", "cost": 3, "requires": ["overchannel"], "modifiers": {"magic": 3}}
+		],
+		"spellblade": [
+			{"id": "blade_rhythm", "name": "Blade Rhythm", "description": "Attack +1.", "cost": 1, "modifiers": {"attack": 1}},
+			{"id": "spell_rhythm", "name": "Spell Rhythm", "description": "Magic +1.", "cost": 1, "modifiers": {"magic": 1}},
+			{"id": "runed_mail", "name": "Runed Mail", "description": "Defense +1.", "cost": 2, "requires": ["blade_rhythm"], "modifiers": {"defense": 1}},
+			{"id": "edge_of_power", "name": "Edge of Power", "description": "Attack +2.", "cost": 2, "requires": ["spell_rhythm"], "modifiers": {"attack": 2}},
+			{"id": "power_strike", "name": "Power Strike", "description": "Learn the skill Power Strike.", "cost": 2, "requires": ["blade_rhythm", "spell_rhythm"], "skill": "power_strike"},
+			{"id": "weave", "name": "Weave", "description": "Magic +2.", "cost": 3, "requires": ["runed_mail"], "modifiers": {"magic": 2}},
+			{"id": "twin_arts", "name": "Twin Arts", "description": "Max HP +8.", "cost": 3, "requires": ["edge_of_power"], "modifiers": {"hp": 8}}
+		]
+	}
+}

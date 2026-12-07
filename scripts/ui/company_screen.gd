@@ -4,6 +4,7 @@ extends "res://scripts/ui/screen.gd"
 const Character := preload("res://scripts/character.gd")
 const Defs := preload("res://scripts/data/defs.gd")
 const Describe := preload("res://scripts/ui/describe.gd")
+const TalentDialog := preload("res://scripts/ui/talent_dialog.gd")
 
 const LIST_WIDTH := 230
 const SLOT_NAMES := {"weapon": "Weapon", "armor": "Armour", "accessory": "Accessory"}
@@ -95,6 +96,14 @@ func promote(into: Defs.ClassDef) -> void:
 		notify("Promotion", "%s is now a %s." % [hero.name, into.name])
 
 
+## The selected hero's talent tree. Learning is saved as it happens.
+func open_talents() -> void:
+	var dialog := TalentDialog.new(_hero())
+	dialog.learned.connect(func() -> void: session.autosave())
+	dialog.closed.connect(refresh)
+	open(dialog)
+
+
 func _hero() -> Character:
 	return session.campaign.roster[selected]
 
@@ -114,6 +123,9 @@ func _show_details(hero: Character) -> void:
 	var paths := Describe.promotion_paths(hero)
 	if paths != "":
 		_details.add_child(UiKit.paragraph(paths, UiKit.GOOD if hero.can_promote() else UiKit.MUTED, UiKit.SMALL_SIZE))
+	if hero.talent_tree() != null:
+		var spare := " (%d to spend)" % hero.talent_points if hero.talent_points > 0 else ""
+		_details.add_child(UiKit.button("Talents" + spare, open_talents))
 	var stats := GridContainer.new()
 	stats.columns = 4
 	stats.add_theme_constant_override("h_separation", 20)
@@ -146,6 +158,12 @@ func _show_details(hero: Character) -> void:
 			"%s, %s%s - %s" % [skill.name, cost, when, skill.description],
 			UiKit.TEXT if known else UiKit.MUTED, UiKit.SMALL_SIZE
 		))
+	for talent in hero.learned_talents():
+		if talent.skill != null:
+			_details.add_child(UiKit.paragraph(
+				"%s, %d SP (talent) - %s" % [talent.skill.name, talent.skill.cost, talent.skill.description],
+				UiKit.TEXT, UiKit.SMALL_SIZE
+			))
 	_show_bonds(hero)
 
 

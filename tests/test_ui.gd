@@ -571,3 +571,28 @@ func test_a_finished_campaign_shows_its_ending_and_closed_roads() -> void:
 	await settle()
 	check(labels(main.screen).contains("Ashes and Iron"), "the ending is named")
 	check(labels(main.screen).contains("Aldric, level"), "with an epilogue for each hero")
+
+
+func test_talents_are_learned_in_the_company_screen_and_unlearned_at_camp() -> void:
+	await launch()
+	await new_campaign()
+	var campaign: Variant = main.session.campaign
+	var hero: Variant = campaign.roster[0]
+	hero.level = 6
+	campaign.promote(hero, main.session.data.classes["paladin"])
+	hero.talent_points = 2
+	campaign.gold = 500
+	await press("Company and equipment")
+	await press("Talents (2 to spend)")
+	check(main.screen.modal != null, "the tree opens")
+	check(labels(main.screen.modal).contains("Tier 3"), "in tiers")
+	await press("Learn (1)")
+	equal(hero.talents.size(), 1, "a talent is learned")
+	equal(main.session.saves.read("auto").campaign.roster[0].talents.size(), 1, "and saved at once")
+	await press("Close")
+	await press("Back")
+	await press("Base camp")
+	await press("Unlearn")
+	check(hero.talents.is_empty(), "unlearned at camp")
+	equal(hero.talent_points, 2, "with the point back")
+	equal(campaign.gold, 400, "for the price")
