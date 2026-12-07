@@ -35,7 +35,8 @@
 		{
 			"class": "skeleton",
 			"level": 9,
-			"at": [1, 8]
+			"at": [1, 8],
+			"unless": "honoured_dead"
 		},
 		{
 			"class": "necromancer",

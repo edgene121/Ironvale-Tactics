@@ -32,7 +32,7 @@
 	],
 	"endings": [
 		{"id": "dawn", "name": "A New Dawn", "text": "The relic unmade the Hollow Crown, and the people the company saved rebuilt the north around Ironvale. Those who fought side by side never truly parted: every spring they rode out together, and the roads stayed safe.", "if": {"took": ["vault"], "bonds": {"rank": "A", "pairs": 2}}},
-		{"id": "watch", "name": "The Long Watch", "text": "The Herald fell and the crown went dark, but it could not be destroyed. The company sealed it beneath Ironvale Keep and kept watch over it, each of them taking a turn at the door, year after year.", "if": {"flags": ["ashford_stands"]}},
+		{"id": "watch", "name": "The Long Watch", "text": "The Herald fell and the crown went dark, but it could not be destroyed. The company sealed it beneath Ironvale Keep and kept watch over it, each of them taking a turn at the door, year after year.", "if": {"flags": ["watch_sworn"]}},
 		{"id": "ashes", "name": "Ashes and Iron", "text": "The Herald fell, and the north was free, but too much had burned. The company scattered to rebuild what they could, and Ironvale Keep stood half empty for a generation."}
 	]
 }

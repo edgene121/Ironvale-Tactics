@@ -1,0 +1,81 @@
+{
+	"portraits": {
+		"Aldric": {"skin": "e0b48c", "hair": "4a3020", "style": "short", "clothes": "3d5a80", "eyes": "2a4a6a", "scar": true},
+		"Brenna": {"skin": "f1c9a5", "hair": "8a2e1c", "style": "braid", "clothes": "4f6d3a", "eyes": "3a5a2a"},
+		"Corin": {"skin": "c8956a", "hair": "1e1a16", "style": "hood", "clothes": "3a3a44"},
+		"Dessa": {"skin": "f3d2b4", "hair": "e0c070", "style": "long", "clothes": "d8d0b8", "eyes": "4a6a9a"},
+		"Edric": {"skin": "a8714a", "hair": "9a9a9a", "style": "bald", "clothes": "6b5a8a"},
+		"Fenn": {"skin": "d9a47a", "hair": "6b4423", "style": "short", "clothes": "5a6d3a"},
+		"Gorrak": {"skin": "8a9a6a", "hair": "2b1e14", "style": "bald", "clothes": "5a3a2a", "eyes": "8a2020", "scar": true},
+		"The Hollow King": {"skin": "5a5a66", "hair": "5a5a66", "style": "helm", "clothes": "2a2a33", "eyes": "6ae0ff"},
+		"The Herald": {"skin": "d8c8b8", "hair": "2b1e14", "style": "hood", "clothes": "4a2a4a", "eyes": "c03030"},
+		"Captain Voss": {"skin": "c8956a", "hair": "3a2a1a", "style": "helm", "clothes": "2a2a33", "scar": true}
+	},
+	"conversations": {
+		"aldric_brenna_b": {
+			"title": "Aldric and Brenna: Old debts", "bond": {"between": ["Aldric", "Brenna"], "rank": "B"},
+			"beats": [
+				{"speaker": "Brenna", "text": "You still walk the walls every night, Aldric. Even here, with no walls to walk.", "next": 1},
+				{"speaker": "Aldric", "text": "Habit. The night Gorrak took the keep, I was asleep.", "choices": [{"text": "Tell her it was not her fault either.", "next": 2, "bond": 6},{"text": "Say nothing more.", "next": 3}]},
+				{"speaker": "Brenna", "text": "...I was on the gate that night. You knew, and you never said a word. Thank you.", "next": -1},
+				{"speaker": "Brenna", "text": "Then I will walk them with you. Two can see further than one.", "next": -1}
+			]
+		},
+		"corin_dessa_c": {
+			"title": "Corin and Dessa: Light fingers", "bond": {"between": ["Corin", "Dessa"], "rank": "C"},
+			"beats": [
+				{"speaker": "Dessa", "text": "My prayer beads are missing. Again.", "next": 1},
+				{"speaker": "Corin", "text": "Missing is a strong word. Borrowed, for safekeeping.", "choices": [{"text": "Corin gives them back with a grin.", "next": 2, "bond": 4},{"text": "Corin swears he has never seen them.", "next": 3}]},
+				{"speaker": "Dessa", "text": "You polished them. Every bead. ...That was kind, Corin.", "next": -1},
+				{"speaker": "Dessa", "text": "They are around your neck, Corin. I can see them.", "next": 4},
+				{"speaker": "Corin", "text": "Ah. Well. They suit me, you have to admit.", "next": -1}
+			]
+		},
+		"brenna_edric_b": {
+			"title": "Brenna and Edric: The tower", "bond": {"between": ["Brenna", "Edric"], "rank": "B"},
+			"beats": [
+				{"speaker": "Edric", "text": "You aim before you breathe. Most archers breathe, then aim.", "next": 1},
+				{"speaker": "Brenna", "text": "My father taught me in the marsh. If you breathed, the birds heard you.", "next": 2},
+				{"speaker": "Edric", "text": "Teach me, then. A spell is not so different from an arrow.", "choices": [{"text": "Brenna agrees to teach him.", "next": 3, "bond": 6},{"text": "Brenna laughs it off.", "next": -1}]},
+				{"speaker": "Brenna", "text": "Tomorrow at dawn. Bring nothing that rattles.", "next": -1}
+			]
+		},
+		"aldric_corin_a": {
+			"title": "Aldric and Corin: What we were", "bond": {"between": ["Aldric", "Corin"], "rank": "A"},
+			"beats": [
+				{"speaker": "Corin", "text": "When we met, you were going to hang me.", "next": 1},
+				{"speaker": "Aldric", "text": "You were stealing the garrison's pay.", "next": 2},
+				{"speaker": "Corin", "text": "And now I am the garrison. Funny, the road.", "choices": [{"text": "Aldric offers his hand.", "next": 3, "bond": 8},{"text": "Aldric reminds him he still owes the pay.", "next": 4, "bond": 2}]},
+				{"speaker": "Aldric", "text": "Whatever comes after the crown, there is a place at the keep for you. Not a cell.", "next": -1},
+				{"speaker": "Corin", "text": "Every copper. I keep a ledger. I just keep it a long way from you.", "next": -1}
+			]
+		},
+		"interlude_keep": {
+			"title": "After the keep", "step": 5,
+			"beats": [
+				{"speaker": "Aldric", "text": "The keep is ours again. Gorrak's men are lying in the yard where they fell.", "next": 1},
+				{"speaker": "Dessa", "text": "They followed a bad master. They should still be buried properly.", "choices": [{"text": "Bury them with honour.", "next": 2, "set": "honoured_dead"},{"text": "Burn them and move on; the north is waiting.", "next": 3, "set": "marched_on"}]},
+				{"speaker": "Aldric", "text": "Then we dig. The dead remember who treated them kindly. So do the living.", "next": -1},
+				{"speaker": "Corin", "text": "Faster this way. I just hope nothing out there remembers we did it.", "next": -1}
+			]
+		},
+		"interlude_crown": {
+			"title": "The Herald's trail", "step": 11,
+			"beats": [
+				{"speaker": "Brenna", "text": "The Herald's tracks split at the river. Some go to the harbour, some to the hills.", "next": 1},
+				{"speaker": "Fenn", "text": "My people know these hills. Give me a day and a few of them, and we will see what waits ahead.", "choices": [{"text": "Send scouts ahead.", "next": 2, "set": "scouts_ahead"},{"text": "Keep the company together.", "next": 3, "set": "kept_together"}]},
+				{"speaker": "Fenn", "text": "We will be back before the bells. Whatever is on that shore, you will know about it.", "next": -1},
+				{"speaker": "Aldric", "text": "No. We have lost enough people to roads we could not see. We go together.", "next": -1}
+			]
+		},
+		"interlude_eve": {
+			"title": "The eve of the throne", "step": 14,
+			"beats": [
+				{"speaker": "Aldric", "text": "Tomorrow we face the Herald. Whatever happens, I want us to agree on what we do with the crown.", "next": 1},
+				{"speaker": "Edric", "text": "If it cannot be destroyed, someone must guard it. Forever, perhaps.", "choices": [{"text": "Swear to guard it, whatever it costs.", "next": 2, "set": "watch_sworn"},{"text": "Swear to destroy it, or die trying.", "next": 3, "set": "ruin_sworn"}]},
+				{"speaker": "Brenna", "text": "Then we guard it. Together, or not at all.", "next": -1},
+				{"speaker": "Corin", "text": "Destroy it, then. I never liked jewellery that talks back.", "next": -1}
+			]
+		}
+	}
+}

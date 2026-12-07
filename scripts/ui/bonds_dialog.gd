@@ -3,7 +3,7 @@ extends "res://scripts/ui/modal.gd"
 
 const Bonds := preload("res://scripts/bonds.gd")
 const Campaign := preload("res://scripts/campaign/campaign.gd")
-const Character := preload("res://scripts/character.gd")
+const ConversationView := preload("res://scripts/ui/conversation_view.gd")
 
 ## A talk was heard, so the campaign changed.
 signal heard
@@ -46,15 +46,20 @@ func show_list() -> void:
 		body.add_child(line)
 
 
-## Plays the pair's next talk.
+## Plays the pair's next talk, written for them or made from their classes'
+## lines. The talk counts as heard once it is over.
 func talk(pair: Bonds.Pair) -> void:
-	var lines := _campaign.bonds.hear(_member(pair.first), _member(pair.second))
-	heard.emit()
 	UiKit.clear(body)
-	body.add_child(UiKit.label("%s and %s" % [pair.first, pair.second], UiKit.ACCENT))
-	for said in lines:
-		body.add_child(UiKit.paragraph(said))
-	body.add_child(UiKit.button("Back to the list", show_list))
+	var faces: Dictionary = _campaign.data.dialogue.portraits if _campaign.data.dialogue != null else {}
+	var view := ConversationView.new(_campaign.next_bond_talk(pair), faces)
+	view.finished.connect(func(hearing: ConversationView.Talk) -> void:
+		_campaign.finish_talk(hearing, pair)
+		heard.emit()
+		UiKit.clear(body)
+		body.add_child(UiKit.label("%s and %s grow closer." % [pair.first, pair.second], UiKit.GOOD))
+		body.add_child(UiKit.button("Back to the list", show_list))
+	)
+	body.add_child(view)
 
 
 func _bonus(rank: int) -> String:
@@ -71,10 +76,3 @@ func _names() -> Array[String]:
 	for member in _campaign.roster:
 		names.append(member.name)
 	return names
-
-
-func _member(hero: String) -> Character:
-	for member in _campaign.roster:
-		if member.name == hero:
-			return member
-	return null

@@ -38,7 +38,8 @@
 		{
 			"class": "crossbowman",
 			"level": 9,
-			"at": [10, 7]
+			"at": [10, 7],
+			"unless": "scouts_ahead"
 		},
 		{
 			"class": "cultist",

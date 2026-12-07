@@ -6,6 +6,7 @@ const BattleLog := preload("res://scripts/battle_log.gd")
 const Bonds := preload("res://scripts/bonds.gd")
 const Character := preload("res://scripts/character.gd")
 const Defs := preload("res://scripts/data/defs.gd")
+const DialogueDef := preload("res://scripts/data/dialogue_def.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
 const Inventory := preload("res://scripts/inventory.gd")
@@ -13,6 +14,7 @@ const MissionEvents := preload("res://scripts/mission_events.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
 const Objective := preload("res://scripts/objective.gd")
 const RouteDef := preload("res://scripts/data/route_def.gd")
+const Talk := preload("res://scripts/campaign/talk.gd")
 const Unit := preload("res://scripts/unit.gd")
 
 ## Experience every hero still standing earns for winning a mission.
@@ -62,6 +64,8 @@ var hired: Array[String] = []
 var mode: Defs.DifficultyDef
 ## Id of the ending reached, set when the last mission is won.
 var ending_id := ""
+## Conversation id -> the choices made in it, for every scripted talk heard.
+var talks := {}
 
 
 ## Begins a new campaign, at the usual difficulty unless another is given.
@@ -120,13 +124,71 @@ func ending() -> RouteDef.Ending:
 	return data.route.ending(ending_id) if is_complete() else null
 
 
-## Flags set by the missions won so far, as {flag: true}.
+## Flags set by the missions won so far and by choices made in camp
+## conversations, as {flag: true}.
 func flags() -> Dictionary:
 	var result := {}
 	for i in mini(progress, taken.size()):
 		for flag in data.missions[taken[i]].sets_flags:
 			result[flag] = true
+	for talk_id: String in talks:
+		var hearing := hearing_of(talk_id)
+		if hearing != null:
+			for flag: String in hearing.flags:
+				result[flag] = true
 	return result
+
+
+## The saved hearing of a scripted conversation, replayed, or null.
+func hearing_of(talk_id: String) -> Talk:
+	if data.dialogue == null or not data.dialogue.conversations.has(talk_id) or not talks.has(talk_id):
+		return null
+	return Talk.replay(data.dialogue.conversations[talk_id], talks[talk_id])
+
+
+## Interludes the company can sit down to now, in the order the data lists them.
+func interludes_due() -> Array[DialogueDef.Conversation]:
+	var result: Array[DialogueDef.Conversation] = []
+	if data.dialogue == null:
+		return result
+	for talk in data.dialogue.interludes():
+		if not talks.has(talk.id) and talk.step <= progress and talk.condition.holds(self):
+			result.append(talk)
+	return result
+
+
+## The talk `pair` has next: the one written for them at that rank if there
+## is one, or else the lines their classes always say.
+func next_bond_talk(pair: Bonds.Pair) -> DialogueDef.Conversation:
+	var level := pair.heard + 1
+	if data.dialogue != null:
+		var scripted := data.dialogue.bond_talk(pair.first, pair.second, level)
+		if scripted != null:
+			return scripted
+	var first := member_named(pair.first)
+	var second := member_named(pair.second)
+	var title := "%s and %s" % [pair.first, pair.second]
+	return DialogueDef.from_lines("bond:%s:%d" % [Bonds.key_of(pair.first, pair.second), level], title, bonds.conversation(first, second, level))
+
+
+## Settles a talk heard to its end: the choices are kept, and a bond talk
+## moves its pair on and adds the bond points its choices gave.
+func finish_talk(hearing: Talk, pair: Bonds.Pair = null) -> bool:
+	if not hearing.is_over():
+		return false
+	if data.dialogue != null and data.dialogue.conversations.has(hearing.conversation.id):
+		talks[hearing.conversation.id] = hearing.path.duplicate()
+	if pair != null:
+		pair.heard += 1
+		pair.points = mini(pair.points + hearing.bond, bonds.rules.most_points())
+	return true
+
+
+func member_named(hero_name: String) -> Character:
+	for member in roster:
+		if member.name == hero_name:
+			return member
+	return null
 
 
 ## The act the company is in, or null for a campaign without acts.

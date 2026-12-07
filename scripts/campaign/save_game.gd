@@ -19,8 +19,9 @@ const Unit := preload("res://scripts/unit.gd")
 ## Version 3 records whose turn a saved battle stopped in, and the scripted
 ## events that have happened. Version 4 adds the state of the map's objects,
 ## the gold found in chests and what foes have carried off. Version 5 records
-## the ending a finished campaign reached. Version 6 adds heroes' talents.
-const VERSION := 6
+## the ending a finished campaign reached. Version 6 adds heroes' talents, and
+## version 7 the choices made in camp conversations.
+const VERSION := 7
 const AUTOSAVE := "auto"
 const MANUAL_SLOTS: Array[String] = ["1", "2", "3"]
 const DEFAULT_DIRECTORY := "user://saves"
@@ -126,6 +127,7 @@ static func encode(campaign: Campaign, battle: Battle = null) -> Dictionary:
 			"hired": campaign.hired,
 			"mode": campaign.mode.id if campaign.mode != null else "",
 			"ending": campaign.ending_id,
+			"talks": campaign.talks,
 		},
 	}
 	if battle != null:
@@ -358,9 +360,29 @@ func _decode_campaign(reader: Reader) -> Campaign:
 	for hire_name in campaign.hired:
 		if data.camp_rules == null or data.camp_rules.mercenary(hire_name) == null:
 			reader.error("nobody called '%s' is for hire" % hire_name)
+	_decode_talks(reader, campaign)
 	_decode_ending(reader, campaign)
 	reader.finish()
 	return campaign
+
+
+## Each conversation heard is replayed with the choices saved, which must
+## take it to its end. Saves from before version 7 have none.
+func _decode_talks(reader: Reader, campaign: Campaign) -> void:
+	var heard := reader.child("talks", {}) as Reader
+	for talk_id in heard.keys():
+		var choices: Array[int] = []
+		for value: Variant in heard.list(talk_id):
+			choices.append(int(value) if value is float or value is int else -1)
+		var known := data.dialogue != null and data.dialogue.conversations.has(talk_id)
+		if not known:
+			heard.error("'%s' is not a conversation of the game" % talk_id)
+			continue
+		campaign.talks[talk_id] = choices
+		if campaign.hearing_of(talk_id) == null:
+			heard.error("the choices saved for '%s' do not fit it" % talk_id)
+			campaign.talks.erase(talk_id)
+	heard.finish()
 
 
 ## Saves from before version 5 finished the campaign without an ending, which

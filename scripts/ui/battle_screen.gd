@@ -293,7 +293,7 @@ func _hear(lines: Array) -> void:
 	if modal is TalkDialog:
 		modal.add_lines(lines)
 	else:
-		open(TalkDialog.new(lines))
+		open(TalkDialog.new(lines, session.data.dialogue.portraits if session.data.dialogue != null else {}))
 
 
 ## --- Menus and keys ----------------------------------------------------------

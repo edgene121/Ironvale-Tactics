@@ -2,6 +2,7 @@ extends "res://scripts/ui/screen.gd"
 ## Between battles: the road ahead, the next briefing and the company.
 
 const BondsDialog := preload("res://scripts/ui/bonds_dialog.gd")
+const ConversationView := preload("res://scripts/ui/conversation_view.gd")
 const Describe := preload("res://scripts/ui/describe.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
 
@@ -36,6 +37,7 @@ func _ready() -> void:
 		UiKit.button("Armoury", go.bind("shop")),
 		UiKit.button("Base camp", go.bind("camp")),
 		_bonds_button(),
+		_talk_button(),
 		UiKit.button("Skirmish", go.bind("skirmish", "campaign")),
 		_by_hand(UiKit.button("Save game", open_save_dialog)),
 		_by_hand(UiKit.button("Load game", open_load_dialog)),
@@ -183,6 +185,32 @@ func _company() -> Control:
 			UiKit.MUTED, UiKit.SMALL_SIZE
 		))
 	return list
+
+
+## Opens the first interlude waiting to be heard.
+func _talk_button() -> Button:
+	var waiting := session.campaign.interludes_due().size()
+	var result := UiKit.button("Camp talk (%d)" % waiting if waiting > 0 else "Camp talk", open_interlude)
+	result.disabled = waiting == 0
+	return result
+
+
+## Sits the company down for the next interlude. Its choices are saved once
+## it is over.
+func open_interlude() -> void:
+	var due := session.campaign.interludes_due()
+	if due.is_empty():
+		return
+	var dialog := Modal.new("Camp talk")
+	var view := ConversationView.new(due[0], session.data.dialogue.portraits)
+	view.finished.connect(func(hearing: ConversationView.Talk) -> void:
+		session.campaign.finish_talk(hearing)
+		session.autosave()
+		go("campaign")
+	)
+	dialog.body.add_child(view)
+	dialog.add_button("Later", dialog.close)
+	open(dialog)
 
 
 func _bonds_button() -> Button:

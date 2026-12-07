@@ -8,6 +8,7 @@ const Reader := preload("res://scripts/data/data_reader.gd")
 const RouteDef := preload("res://scripts/data/route_def.gd")
 const BondRules := preload("res://scripts/data/bond_rules.gd")
 const CampRules := preload("res://scripts/data/camp_rules.gd")
+const DialogueDef := preload("res://scripts/data/dialogue_def.gd")
 const ObjectRules := preload("res://scripts/data/object_rules.gd")
 const SkirmishRules := preload("res://scripts/data/skirmish_rules.gd")
 const TalentRules := preload("res://scripts/data/talent_rules.gd")
@@ -17,7 +18,7 @@ const DIRECTORY := "res://data"
 const DEFAULT_DIFFICULTY := "normal"
 const TABLES: Array[String] = [
 	"terrain", "weather", "statuses", "skills", "items", "classes", "bonds", "skirmish", "camp",
-	"difficulty", "commanders", "objects", "talents",
+	"difficulty", "commanders", "objects", "talents", "dialogue",
 ]
 
 ## Null when the tables given had none, as in tests that do not need them.
@@ -26,6 +27,7 @@ var skirmish_rules: SkirmishRules
 var camp_rules: CampRules
 var object_rules: ObjectRules
 var talent_rules: TalentRules
+var dialogue: DialogueDef
 var terrain := {}
 ## Weather id -> WeatherDef.
 var weather := {}
@@ -98,7 +100,40 @@ func load_tables(tables: Dictionary) -> bool:
 	_parse(tables, "missions", missions, MissionDef.new.bind(terrain, classes, items, weather, commanders, object_rules))
 	if tables.has("campaign"):
 		_read_campaign(Reader.new(tables["campaign"], "campaign", errors))
+	if tables.has("dialogue"):
+		dialogue = DialogueDef.new(Reader.new(tables["dialogue"], "dialogue", errors), bond_rules)
+		_check_dialogue()
 	return errors.is_empty()
+
+
+## Every hero who could ever join the company, by name.
+func hero_names() -> Dictionary:
+	var names := {}
+	for member in starting_party:
+		names[member.name] = true
+	for mission in route.all_missions():
+		for recruit in mission.recruits:
+			names[recruit.name] = true
+	if camp_rules != null:
+		for hire in camp_rules.mercenaries:
+			names[hire.name] = true
+	return names
+
+
+## Bond talks must be between heroes who could meet, and interludes must
+## belong to a step of the campaign.
+func _check_dialogue() -> void:
+	var names := hero_names()
+	for talk: DialogueDef.Conversation in dialogue.conversations.values():
+		for hero in talk.pair:
+			if not names.has(hero):
+				errors.append("dialogue.%s: '%s' is not a hero of the campaign" % [talk.id, hero])
+		if talk.step >= route.steps.size():
+			errors.append("dialogue.%s: the campaign has no step %d" % [talk.id, talk.step])
+		for other: DialogueDef.Conversation in dialogue.conversations.values():
+			if other != talk and other.is_bond_talk() and other.rank == talk.rank and talk.pair.has(other.pair[0]) and talk.pair.has(other.pair[1]):
+				errors.append("dialogue.%s: %s and %s have two talks at one rank" % [talk.id, talk.pair[0], talk.pair[1]])
+				break
 
 
 
