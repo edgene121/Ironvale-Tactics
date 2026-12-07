@@ -24,6 +24,7 @@
 	],
 	"spoils": {
 		"raider": {"iron_ore": 1},
+		"standard_bearer": {"cult_silver": 1},
 		"marksman": {"hardwood": 1},
 		"shaman": {"beast_hide": 1},
 		"warg": {"beast_hide": 1},

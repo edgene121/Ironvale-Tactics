@@ -51,6 +51,12 @@
 			"class": "shaman",
 			"level": 9,
 			"at": [13, 4]
+		},
+		{
+			"class": "standard_bearer",
+			"level": 9,
+			"at": [11, 4],
+			"behavior": "hold"
 		}
 	],
 	"weather": "rain",

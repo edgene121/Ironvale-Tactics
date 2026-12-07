@@ -39,6 +39,11 @@
 		"description": "Defense raised by 4 and resistance by 3.",
 		"duration": 1, "harmful": false, "modifiers": {"defense": 4, "resistance": 3}
 	},
+	"rallied": {
+		"name": "Rallied", "badge": "Ra", "color": "c9a23a",
+		"description": "Attack raised by 2 and defense by 1 near a banner.",
+		"duration": 1, "harmful": false, "modifiers": {"attack": 2, "defense": 1}
+	},
 	"inspired": {
 		"name": "Inspired", "badge": "In", "color": "d99a2b",
 		"description": "Attack and magic raised by 3.",

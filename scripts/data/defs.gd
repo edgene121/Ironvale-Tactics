@@ -431,6 +431,11 @@ class ClassDef:
 	## The talent tree of an advanced class (a TalentRules.TalentTree), linked once
 	## data/talents.json is read; null otherwise.
 	var talents: RefCounted
+	## A condition the unit renews on allies within `aura_radius` cells at the
+	## start of each of its side's turns, linked once statuses are read.
+	var aura_id := ""
+	var aura_radius := 0
+	var aura: StatusDef
 
 	func _init(class_id: String, reader: Reader, skills: Dictionary, items: Dictionary) -> void:
 		id = class_id
@@ -460,6 +465,13 @@ class ClassDef:
 			reader.error("every class needs a weapon")
 		priority = reader.integer("priority", 100)
 		caution = reader.integer("caution", 50)
+		if reader.has("aura"):
+			var banner := reader.child("aura") as Reader
+			aura_id = banner.text("status")
+			aura_radius = banner.integer("radius", 1)
+			if aura_radius < 1:
+				banner.error("an aura reaches at least 1 cell")
+			banner.finish()
 		reader.finish()
 
 	func can_equip(item: ItemDef) -> bool:

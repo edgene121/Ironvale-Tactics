@@ -110,6 +110,16 @@
 		"priority": 160, "caution": 20,
 		"skills": {"cleave": 1, "crushing_blow": 1, "war_cry": 1}
 	},
+	"standard_bearer": {
+		"name": "Standard Bearer", "glyph": "SB",
+		"description": "Carries the Hollow King's banner. Foes within two cells of it fight harder while it stands.",
+		"base": {"hp": 24, "sp": 6, "attack": 5, "magic": 0, "defense": 4, "resistance": 3, "movement": 4},
+		"growth": {"hp": 230, "sp": 40, "attack": 70, "defense": 70, "resistance": 50},
+		"weapons": ["lance"], "armour": ["heavy"],
+		"equipment": {"weapon": "lance"},
+		"aura": {"status": "rallied", "radius": 2},
+		"priority": 140, "caution": 70
+	},
 	"paladin": {
 		"name": "Paladin", "glyph": "Pa", "advances_from": "knight",
 		"description": "A knight sworn to the light, riding to war on a destrier.",

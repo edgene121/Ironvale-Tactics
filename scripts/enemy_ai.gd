@@ -21,6 +21,8 @@ const DEATH_PENALTY := 12.0
 const COVER_WEIGHT := 0.8
 ## Value of standing beside a bonded partner, per rank.
 const SUPPORT_WEIGHT := 1.5
+## Share of what an aura is worth to each ally a bearer would stand near.
+const AURA_WEIGHT := 0.5
 ## How strongly a unit shuns ground that is on fire, per point of fire damage.
 const FIRE_AVERSION := 2.0
 ## How strongly a unit shuns a trap it knows of, per point of its damage.
@@ -224,6 +226,7 @@ static func _position_score(battle: Battle, unit: Unit, cell: Vector2i, threat: 
 	var cover_weight := COVER_WEIGHT * (mood.cover / 100.0 if mood != null else 1.0)
 	var score := battle.cover(unit, cell) * cover_weight + healing
 	score += battle.support_rank(unit, cell) * SUPPORT_WEIGHT
+	score += _aura_value(battle, unit, cell)
 	if battle.field.is_burning(cell):
 		score -= Field.FIRE_DAMAGE * FIRE_AVERSION
 	if cell != unit.cell and battle.known_trap(unit, cell) and battle.object_rules != null:
@@ -405,3 +408,16 @@ static func _breach(battle: Battle, unit: Unit, goals: Dictionary) -> Plan:
 			if best == null or -nearest > best.score:
 				best = Plan.new(unit, cell, -nearest, attack, target)
 	return best
+
+
+## What a bearer of an aura would give the allies within its reach from `cell`.
+static func _aura_value(battle: Battle, unit: Unit, cell: Vector2i) -> float:
+	var class_def := unit.character.class_def
+	if class_def.aura == null:
+		return 0.0
+	var value := 0.0
+	for ally in battle.living(unit.team):
+		var apart := absi(ally.cell.x - cell.x) + absi(ally.cell.y - cell.y)
+		if ally != unit and apart <= class_def.aura_radius:
+			value += ActionScorer.status_weight(ally, class_def.aura, class_def.aura.duration) * AURA_WEIGHT
+	return value

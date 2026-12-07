@@ -85,6 +85,7 @@ func load_tables(tables: Dictionary) -> bool:
 	_parse(tables, "classes", classes, Defs.ClassDef.new.bind(skills, items))
 	_link_promotions()
 	_link_summons()
+	_link_auras()
 	if tables.has("bonds"):
 		bond_rules = BondRules.new(Reader.new(tables["bonds"], "bonds", errors), classes)
 	if tables.has("skirmish"):
@@ -219,6 +220,16 @@ func _link_terrain() -> void:
 		for next in [ground.burns_into, ground.breaks_into]:
 			if next != "" and not terrain.has(next):
 				errors.append("terrain.%s: unknown terrain '%s'" % [ground.symbol, next])
+
+
+## Points each class with an aura at the condition it spreads.
+func _link_auras() -> void:
+	for definition: Defs.ClassDef in classes.values():
+		if definition.aura_id == "":
+			continue
+		definition.aura = statuses.get(definition.aura_id)
+		if definition.aura == null:
+			errors.append("classes.%s: unknown aura status '%s'" % [definition.id, definition.aura_id])
 
 
 ## Points each summoning at the class it calls up.

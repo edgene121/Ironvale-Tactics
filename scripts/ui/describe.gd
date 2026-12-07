@@ -384,6 +384,8 @@ static func class_sheet(entry: Defs.ClassDef) -> Array[String]:
 	if entry.mount != null:
 		moves += "; rides a %s (%s)" % [entry.mount.name.to_lower(), modifiers(entry.mount.modifiers)]
 	lines.append(moves)
+	if entry.aura != null:
+		lines.append("Rallies allies within %d cells at the start of its side's turn: %s" % [entry.aura_radius, entry.aura.description])
 	if not entry.weapons.is_empty():
 		lines.append("Weapons: %s. Armour: %s." % [", ".join(entry.weapons), ", ".join(entry.armour) if not entry.armour.is_empty() else "none"])
 	for learned in entry.learnset:

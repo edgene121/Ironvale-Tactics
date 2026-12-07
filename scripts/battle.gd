@@ -349,6 +349,7 @@ func end_turn() -> void:
 		_admit_reinforcements()
 	for unit in living(active_team):
 		_begin_turn(unit)
+	_raise_banners()
 	_spot_traps()
 	check_events()
 
@@ -437,6 +438,21 @@ func _free_cell_near(cell: Vector2i, move_type: String) -> Vector2i:
 			if grid.is_passable(candidate, move_type) and unit_at(candidate) == null:
 				return candidate
 	return cell
+
+
+## Every bearer of an aura on the side whose turn begins renews its condition
+## on the allies around it, unless it is kept from acting.
+func _raise_banners() -> void:
+	for bearer in living(active_team):
+		var class_def := bearer.character.class_def
+		if class_def.aura == null or bearer.is_prevented("act"):
+			continue
+		for ally in living(active_team):
+			var apart := absi(ally.cell.x - bearer.cell.x) + absi(ally.cell.y - bearer.cell.y)
+			if ally == bearer or apart > class_def.aura_radius:
+				continue
+			ally.add_condition(class_def.aura, class_def.aura.duration, true)
+			unit_affected.emit(ally.cell, "status", class_def.aura.name)
 
 
 ## Recovery, then healing ground, then the ongoing effects of conditions.
