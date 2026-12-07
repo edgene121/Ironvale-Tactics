@@ -9,6 +9,7 @@ const MapGenerator := preload("res://scripts/skirmish/map_generator.gd")
 const MapObject := preload("res://scripts/map_object.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
 const Reader := preload("res://scripts/data/data_reader.gd")
+const ShareText := preload("res://scripts/share_text.gd")
 
 ## Shared text starts with this, so other text is not mistaken for a map.
 const PREFIX := "ironvale-map:"
@@ -212,22 +213,13 @@ static func from_dict(source: Variant, errors: Array[String]) -> RefCounted:
 
 
 func to_text() -> String:
-	return PREFIX + Marshalls.utf8_to_base64(JSON.stringify(to_dict()))
+	return ShareText.encode(PREFIX, to_dict())
 
 
 ## A map from shared text, or null; `errors` says why.
 static func from_text(text: String, errors: Array[String]) -> RefCounted:
-	var clean := text.strip_edges()
-	if not clean.begins_with(PREFIX):
-		errors.append("This is not a shared Ironvale map.")
-		return null
-	var body := clean.trim_prefix(PREFIX)
-	var base64 := RegEx.create_from_string("^[A-Za-z0-9+/]+={0,2}$")
-	var parser := JSON.new()
-	if body.length() % 4 != 0 or base64.search(body) == null or parser.parse(Marshalls.base64_to_utf8(body)) != OK:
-		errors.append("The shared map is damaged.")
-		return null
-	return from_dict(parser.data, errors)
+	var source: Variant = ShareText.decode(text, PREFIX, "map", errors)
+	return from_dict(source, errors) if source != null else null
 
 
 ## Battle objects for showing the map, built from its entries.

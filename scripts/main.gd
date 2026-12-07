@@ -12,6 +12,7 @@ const MapEditorScreen := preload("res://scripts/ui/map_editor_screen.gd")
 const ReplayScreen := preload("res://scripts/ui/replay_screen.gd")
 const ResultScreen := preload("res://scripts/ui/result_screen.gd")
 const SaveGame := preload("res://scripts/campaign/save_game.gd")
+const SavesScreen := preload("res://scripts/ui/saves_screen.gd")
 const Screen := preload("res://scripts/ui/screen.gd")
 const Session := preload("res://scripts/campaign/session.gd")
 const SettingsScreen := preload("res://scripts/ui/settings_screen.gd")
@@ -76,6 +77,8 @@ func show_screen(destination: String, payload: Variant = null) -> void:
 			next = HallScreen.new(session, payload)
 		"codex":
 			next = CodexScreen.new(session, payload)
+		"saves":
+			next = SavesScreen.new(session, payload)
 		"settings":
 			next = SettingsScreen.new(session, payload)
 		"quit":

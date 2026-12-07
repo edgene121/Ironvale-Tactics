@@ -282,3 +282,46 @@ func test_skirmish_battles_are_not_saved() -> void:
 	var state := mid_battle()
 	state[1].mission_id = ""
 	check(not SaveGame.can_save(state[1]), "refused")
+
+
+func test_a_save_is_copied_to_another_slot() -> void:
+	var state := mid_battle()
+	store.write("auto", state[0], state[1])
+	equal(store.copy("auto", "2"), OK, "copied")
+	var copy := store.read("2")
+	check(copy.errors.is_empty() and copy.battle != null, "a whole save, battle and all")
+	equal(copy.campaign.gold, 77, "the same campaign")
+	equal(store.copy("2", "auto"), ERR_UNAVAILABLE, "the autosave belongs to the game")
+	equal(store.copy("2", "2"), ERR_UNAVAILABLE, "not onto itself")
+	equal(store.copy("3", "1"), ERR_UNAVAILABLE, "nothing to copy")
+	equal(store.why_not_share("3"), "The slot is empty.", "and says so")
+
+
+func test_a_save_is_shared_as_text_and_pasted_back() -> void:
+	var state := mid_battle()
+	store.write("1", state[0], state[1])
+	var text := store.export_text("1")
+	check(text.begins_with(SaveGame.PREFIX), "one line of text")
+	equal(store.import_text("3", text), [] as Array[String], "pasted")
+	var pasted := store.read("3")
+	equal(pasted.campaign.roster[0].xp, 33, "the same company")
+	equal(pasted.battle.units[1].hp, 3, "and battle")
+	equal(store.import_text("auto", text), ["Shared saves go in a numbered slot."] as Array[String], "not into the autosave")
+	check(store.import_text("2", "ironvale-map:e30=")[0].contains("not a shared Ironvale save"), "a map is not a save")
+	check(store.import_text("2", SaveGame.PREFIX + "%%%")[0].contains("damaged"), "nor is noise")
+	var broken := Marshalls.utf8_to_base64(JSON.stringify({"version": 1, "saved_at": 0, "campaign": {}}))
+	check(not store.import_text("2", SaveGame.PREFIX + broken).is_empty(), "a save that does not read is refused")
+	check(not store.exists("2"), "and nothing is written")
+
+
+func test_an_ironman_save_stays_where_it_is() -> void:
+	var Modes := preload("res://tests/test_modes.gd")
+	var modes: GameData = Fixtures.data(Modes.mode_tables())
+	var ironman_store := SaveGame.new(modes, DIRECTORY)
+	ironman_store.write("auto", Campaign.new(modes, modes.difficulties["ironman"]))
+	equal(ironman_store.why_not_share("auto"), "An ironman campaign keeps only its autosave.", "refused")
+	equal(ironman_store.copy("auto", "1"), ERR_UNAVAILABLE, "not copied")
+	equal(ironman_store.export_text("auto"), "", "not shared")
+	var Sharing := preload("res://scripts/share_text.gd")
+	var forged := Sharing.encode(SaveGame.PREFIX, SaveGame.encode(Campaign.new(modes, modes.difficulties["ironman"])))
+	equal(ironman_store.import_text("1", forged), ["An ironman campaign cannot be shared."] as Array[String], "nor pasted")

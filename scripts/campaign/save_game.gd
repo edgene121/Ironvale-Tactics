@@ -14,6 +14,7 @@ const Inventory := preload("res://scripts/inventory.gd")
 const MapObject := preload("res://scripts/map_object.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
 const Reader := preload("res://scripts/data/data_reader.gd")
+const ShareText := preload("res://scripts/share_text.gd")
 const Unit := preload("res://scripts/unit.gd")
 
 ## Saves from version 1 onward load; fields added since then are optional.
@@ -27,6 +28,8 @@ const VERSION := 8
 const AUTOSAVE := "auto"
 const MANUAL_SLOTS: Array[String] = ["1", "2", "3"]
 const DEFAULT_DIRECTORY := "user://saves"
+## Shared saves start with this.
+const PREFIX := "ironvale-save:"
 const TEAMS: Array[String] = ["player", "enemy"]
 
 
@@ -109,6 +112,63 @@ func latest_slot() -> String:
 func erase(slot: String) -> void:
 	if exists(slot):
 		DirAccess.remove_absolute(path_for(slot))
+
+
+## Why the save in `slot` may not be copied or shared, or "" when it may: it
+## must be readable, and an ironman campaign has only its autosave.
+func why_not_share(slot: String) -> String:
+	if not exists(slot):
+		return "The slot is empty."
+	var loaded := read(slot)
+	if not loaded.errors.is_empty():
+		return "The save is damaged."
+	if loaded.campaign.is_ironman():
+		return "An ironman campaign keeps only its autosave."
+	return ""
+
+
+## Copies the save in `from` to the manual slot `to`, replacing what is there.
+func copy(from: String, to: String) -> Error:
+	if not MANUAL_SLOTS.has(to) or from == to or why_not_share(from) != "":
+		return ERR_UNAVAILABLE
+	var made := DirAccess.make_dir_recursive_absolute(directory)
+	if made != OK:
+		return made
+	return DirAccess.copy_absolute(path_for(from), path_for(to))
+
+
+## The save in `slot` as one line of text, or "" when it may not be shared.
+func export_text(slot: String) -> String:
+	if why_not_share(slot) != "":
+		return ""
+	return ShareText.encode(PREFIX, GameData.read_json(path_for(slot), []))
+
+
+## Writes the save in shared `text` to the manual slot `slot`. Returns what
+## stopped it, or nothing when it was written.
+func import_text(slot: String, text: String) -> Array[String]:
+	var errors: Array[String] = []
+	if not MANUAL_SLOTS.has(slot):
+		errors.append("Shared saves go in a numbered slot.")
+		return errors
+	var source: Variant = ShareText.decode(text, PREFIX, "save", errors)
+	if source == null:
+		return errors
+	var loaded := decode(source)
+	if not loaded.errors.is_empty():
+		errors.append_array(loaded.errors.slice(0, 6))
+		return errors
+	if loaded.campaign.is_ironman():
+		errors.append("An ironman campaign cannot be shared.")
+		return errors
+	var made := DirAccess.make_dir_recursive_absolute(directory)
+	var file := FileAccess.open(path_for(slot), FileAccess.WRITE) if made == OK else null
+	if file == null:
+		errors.append("The slot could not be written.")
+		return errors
+	file.store_string(JSON.stringify(source, "\t"))
+	file.close()
+	return errors
 
 
 static func encode(campaign: Campaign, battle: Battle = null) -> Dictionary:

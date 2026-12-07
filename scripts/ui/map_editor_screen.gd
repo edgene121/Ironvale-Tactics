@@ -119,33 +119,11 @@ func save_map() -> void:
 
 ## Shows the map as a line of text, and puts it on the clipboard where there is one.
 func copy_text() -> void:
-	var text := map.to_text()
-	var dialog := Modal.new("Share map")
-	var note := "Anyone can paste this line into their own map editor."
-	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
-		DisplayServer.clipboard_set(text)
-		note = "Copied to the clipboard. " + note
-	var field := TextEdit.new()
-	field.custom_minimum_size = Vector2(460, 120)
-	field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	field.editable = false
-	field.text = text
-	UiKit.add_all(dialog.body, [UiKit.paragraph(note, UiKit.MUTED), field])
-	dialog.add_button("Close", dialog.close)
-	open(dialog)
+	show_shared_text("Share map", map.to_text(), "Anyone can paste this line into their own map editor.")
 
 
 func open_paste() -> void:
-	var dialog := Modal.new("Paste a map")
-	var field := TextEdit.new()
-	field.custom_minimum_size = Vector2(460, 120)
-	field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
-		field.text = DisplayServer.clipboard_get()
-	dialog.body.add_child(field)
-	dialog.add_button("Open", func() -> void: paste(field.text))
-	dialog.add_button("Cancel", dialog.close)
-	open(dialog)
+	ask_for_text("Paste a map", "Open", paste)
 
 
 ## Opens the map in shared `text`, if it is one this game can draw.

@@ -92,3 +92,38 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	if modal != null and event.is_pressed() and event.keycode == KEY_ESCAPE:
 		close_dialog()
 		get_viewport().set_input_as_handled()
+
+
+## Shows `text` to share in a dialog, and puts it on the clipboard where there
+## is one.
+func show_shared_text(title: String, text: String, note: String) -> void:
+	var dialog := Modal.new(title)
+	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+		DisplayServer.clipboard_set(text)
+		note = "Copied to the clipboard. " + note
+	var field := _text_field()
+	field.editable = false
+	field.text = text
+	UiKit.add_all(dialog.body, [UiKit.paragraph(note, UiKit.MUTED), field])
+	dialog.add_button("Close", dialog.close)
+	open(dialog)
+
+
+## Asks for a line of shared text, starting from the clipboard, and hands it to
+## `action` when `accept` is pressed.
+func ask_for_text(title: String, accept: String, action: Callable) -> void:
+	var dialog := Modal.new(title)
+	var field := _text_field()
+	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+		field.text = DisplayServer.clipboard_get()
+	dialog.body.add_child(field)
+	dialog.add_button(accept, func() -> void: action.call(field.text))
+	dialog.add_button("Cancel", dialog.close)
+	open(dialog)
+
+
+static func _text_field() -> TextEdit:
+	var field := TextEdit.new()
+	field.custom_minimum_size = Vector2(460, 120)
+	field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	return field

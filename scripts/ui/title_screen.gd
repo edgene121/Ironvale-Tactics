@@ -30,6 +30,7 @@ func _ready() -> void:
 		resume_button,
 		UiKit.button("New campaign", _ask_new_campaign),
 		UiKit.button("Load game", open_load_dialog),
+		UiKit.button("Saves", go.bind("saves", "title"), "Copy, share, paste and delete saves"),
 		skirmish,
 		UiKit.button("Hall of heroes", go.bind("hall", "title"), "Lifetime deeds of the open campaign's heroes, and achievements"),
 		UiKit.button("Codex", go.bind("codex", "title"), "What has been met so far: classes, skills, conditions, equipment, ground and weather"),
