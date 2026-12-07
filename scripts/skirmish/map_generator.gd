@@ -48,6 +48,10 @@ class Layout:
 	var enemy_anchor: Vector2i
 	## Every cell a hero can walk to from the player anchor, as {cell: true}.
 	var reachable := {}
+	## Where each side starts on a map drawn in the editor; empty on a
+	## generated one, whose sides start along their edges.
+	var player_zone: Array[Vector2i] = []
+	var enemy_zone: Array[Vector2i] = []
 
 	## Reachable cells whose column lies within [first, last], in reading order.
 	func reachable_columns(first: int, last: int) -> Array[Vector2i]:

@@ -7,6 +7,7 @@ extends RefCounted
 const Battle := preload("res://scripts/battle.gd")
 const Campaign := preload("res://scripts/campaign/campaign.gd")
 const Character := preload("res://scripts/character.gd")
+const CustomMap := preload("res://scripts/skirmish/custom_map.gd")
 const Defs := preload("res://scripts/data/defs.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
@@ -48,6 +49,9 @@ var difficulty: SkirmishRules.Difficulty
 var company: Campaign
 var practice: bool
 var layout: MapGenerator.Layout
+## The map drawn in the editor that the battle is fought on, or null for a
+## generated one.
+var custom: CustomMap
 var mission: MissionDef
 ## Problems the mission reader found, which would be a generator fault.
 var errors: Array[String] = []
@@ -59,8 +63,11 @@ var _object_rng := RandomNumberGenerator.new()
 var _taken := {}
 
 
+## With `drawn`, the battle is fought on that map; the seed still draws the
+## foes, the objective and the weather.
 func _init(
-	game_data: GameData, text: String, chosen: SkirmishRules.Difficulty, fighters: Campaign, stand_in := false
+	game_data: GameData, text: String, chosen: SkirmishRules.Difficulty, fighters: Campaign, stand_in := false,
+	drawn: CustomMap = null
 ) -> void:
 	data = game_data
 	seed_text = text.strip_edges()
@@ -68,7 +75,11 @@ func _init(
 	difficulty = chosen
 	company = fighters
 	practice = stand_in
-	layout = MapGenerator.new(data.skirmish_rules, data.terrain).generate(seed_value)
+	custom = drawn
+	if custom != null:
+		layout = custom.to_layout(data.terrain)
+	else:
+		layout = MapGenerator.new(data.skirmish_rules, data.terrain).generate(seed_value)
 	# The map generator used its own stream; this one carries on from the seed
 	# for everything else that belongs to the ground, such as the objective.
 	_map_rng.seed = seed_value + 1
@@ -89,9 +100,10 @@ static func seed_from_text(text: String) -> int:
 	return clean.to_int() if clean.is_valid_int() else clean.hash()
 
 
-## How many heroes take the field.
+## How many heroes take the field: no more than the heroes' zone holds.
 func party_size() -> int:
-	return mini(company.roster.size(), MAX_HEROES)
+	var room := layout.player_zone.size() if not layout.player_zone.is_empty() else MAX_HEROES
+	return mini(company.roster.size(), mini(MAX_HEROES, room))
 
 
 ## The level enemies are made at: the heroes' average, moved by the difficulty.
@@ -114,7 +126,7 @@ func finish(battle: Battle) -> Campaign.Report:
 ## The mission as a data/missions entry.
 func _describe() -> Dictionary:
 	var source := {
-		"name": "Skirmish %s" % seed_text,
+		"name": "%s %s" % [custom.name if custom != null else "Skirmish", seed_text],
 		"briefing": _briefing(),
 		"map": Array(layout.rows),
 		"deployment": _deployment(),
@@ -125,8 +137,15 @@ func _describe() -> Dictionary:
 	if objective == "reach":
 		goal = _goal()
 		_taken[goal] = true
-	# Placed before the foes, so that the difficulty never moves them.
-	var objects := _objects() if data.object_rules != null else []
+	# Placed before the foes, so that the difficulty never moves them. A drawn
+	# map has the objects it was drawn with.
+	var objects: Array = []
+	if custom != null:
+		objects = custom.objects.duplicate(true)
+		for entry: Dictionary in objects:
+			_taken[Vector2i(entry["at"][0], entry["at"][1])] = true
+	elif data.object_rules != null:
+		objects = _objects()
 	var enemies: Array = []
 	if objective == "defeat_leader":
 		enemies.append(_leader())
@@ -246,9 +265,12 @@ func _symbol(role: String) -> String:
 	return data.skirmish_rules.terrain[role]
 
 
-## The heroes line up along their own edge, nearest the middle row first.
+## The heroes line up along their own edge, nearest the middle row first, or
+## in the zone drawn for them.
 func _deployment() -> Array:
 	var cells := layout.reachable_columns(0, MapGenerator.ZONE_DEPTH - 1)
+	if not layout.player_zone.is_empty():
+		cells = layout.player_zone.duplicate()
 	var middle := layout.player_anchor.y
 	cells.sort_custom(func(a: Vector2i, b: Vector2i) -> bool:
 		var a_key := a.x * 100 + absi(a.y - middle)
@@ -290,9 +312,11 @@ func _draw_weather() -> String:
 	return SkirmishRules.CLEAR
 
 
-## A cell near the far edge for a "reach" fight.
+## A cell near the far edge, or in the foes' zone, for a "reach" fight.
 func _goal() -> Vector2i:
 	var cells := layout.reachable_columns(layout.size.x - 2, layout.size.x - 1)
+	if not layout.enemy_zone.is_empty():
+		cells = layout.enemy_zone
 	return cells[_map_rng.randi_range(0, cells.size() - 1)]
 
 
@@ -375,10 +399,12 @@ func _behavior(objective: String) -> String:
 	return "aggressive"
 
 
-## Free cells in the enemy's half where a unit of `move_type` can stand.
+## Free cells in the enemy's half, or zone, where a unit of `move_type` can stand.
 func _enemy_cells(move_type: String) -> Array[Vector2i]:
 	@warning_ignore("integer_division")
 	var cells := layout.reachable_columns(layout.size.x / 2 + 1, layout.size.x - 1)
+	if not layout.enemy_zone.is_empty():
+		cells = layout.enemy_zone
 	var result: Array[Vector2i] = []
 	result.assign(cells.filter(func(cell: Vector2i) -> bool:
 		var ground: Defs.TerrainDef = data.terrain[layout.rows[cell.y][cell.x]]
@@ -391,6 +417,8 @@ func _enemy_cells(move_type: String) -> Array[Vector2i]:
 ## have moved on, as the battle finds them room when they arrive.
 func _waves(turns: int) -> Array:
 	var edge := layout.reachable_columns(layout.size.x - 1, layout.size.x - 1)
+	if not layout.enemy_zone.is_empty():
+		edge = layout.enemy_zone
 	var result: Array = []
 	for turn in WAVE_TURNS:
 		if turn > turns:

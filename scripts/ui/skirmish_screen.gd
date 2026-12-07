@@ -1,8 +1,9 @@
 extends "res://scripts/ui/screen.gd"
-## Sets up a skirmish on a generated map: a seed, a difficulty and a look at
-## the ground and the foes before committing.
+## Sets up a skirmish on a generated map or one drawn in the editor: a seed, a
+## difficulty and a look at the ground and the foes before committing.
 
 const BoardView := preload("res://scripts/ui/board_view.gd")
+const CustomMap := preload("res://scripts/skirmish/custom_map.gd")
 const Describe := preload("res://scripts/ui/describe.gd")
 const Skirmish := preload("res://scripts/skirmish/skirmish.gd")
 
@@ -14,7 +15,10 @@ var return_to: String
 var difficulty_id: String
 var seed_edit: LineEdit
 var plan: Skirmish
+## The drawn map to fight on, or null for a generated one.
+var drawn: CustomMap
 var _difficulties: HBoxContainer
+var _maps: HBoxContainer
 var _preview: Control
 var _details: VBoxContainer
 
@@ -42,6 +46,8 @@ func _ready() -> void:
 		UiKit.label("Difficulty", UiKit.MUTED), _difficulties,
 	])
 	content.add_child(settings)
+	_maps = UiKit.row()
+	content.add_child(_maps)
 
 	var columns := UiKit.row(12)
 	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -53,9 +59,27 @@ func _ready() -> void:
 	content.add_child(columns)
 
 	var actions := UiKit.row()
-	UiKit.add_all(actions, [UiKit.button("Fight", fight), UiKit.button("Back", go.bind(return_to))])
+	UiKit.add_all(actions, [
+		UiKit.button("Fight", fight), UiKit.button("Map editor", go.bind("editor")), UiKit.button("Back", go.bind(return_to)),
+	])
 	content.add_child(actions)
 	refresh()
+
+
+## The ground to fight on: generated from the seed, or a saved map.
+func _show_maps() -> void:
+	UiKit.clear(_maps)
+	_maps.add_child(UiKit.label("Map", UiKit.MUTED))
+	var generated := UiKit.button("Generated", choose_map.bind(null))
+	generated.disabled = drawn == null
+	_maps.add_child(generated)
+	for map in session.maps.maps():
+		var pick := UiKit.button(map.name, choose_map.bind(map))
+		pick.disabled = drawn != null and drawn.name == map.name
+		_maps.add_child(pick)
+	if drawn != null:
+		_maps.add_child(UiKit.button("Edit", edit_map))
+		_maps.add_child(UiKit.button("Delete", delete_map))
 
 
 func reroll() -> void:
@@ -68,6 +92,27 @@ func choose_difficulty(id: String) -> void:
 	refresh()
 
 
+## Fights on `map`, or on generated ground when it is null.
+func choose_map(map: CustomMap) -> void:
+	drawn = map
+	refresh()
+
+
+func edit_map() -> void:
+	if drawn != null:
+		go("editor", drawn)
+
+
+func delete_map() -> void:
+	if drawn == null:
+		return
+	var doomed := drawn
+	confirm("Delete map", "Delete '%s' for good?" % doomed.name, "Delete", func() -> void:
+		session.maps.remove(doomed.name)
+		choose_map(null)
+	)
+
+
 func fight() -> void:
 	session.skirmish = plan
 	go("battle", plan.create_battle())
@@ -75,7 +120,8 @@ func fight() -> void:
 
 ## Generates the skirmish for the current settings and shows it.
 func refresh() -> void:
-	plan = session.plan_skirmish(seed_edit.text, difficulty_id)
+	plan = session.plan_skirmish(seed_edit.text, difficulty_id, drawn)
+	_show_maps()
 	UiKit.clear(_difficulties)
 	for difficulty in session.data.skirmish_rules.difficulties:
 		var choice := UiKit.button(difficulty.name, choose_difficulty.bind(difficulty.id))

@@ -27,10 +27,11 @@ func clean_up() -> void:
 	if main != null:
 		main.free()
 		main = null
-	if DirAccess.dir_exists_absolute(DIRECTORY):
-		for file in DirAccess.get_files_at(DIRECTORY):
-			DirAccess.remove_absolute(DIRECTORY.path_join(file))
-		DirAccess.remove_absolute(DIRECTORY)
+	for folder in [DIRECTORY.path_join("maps"), DIRECTORY]:
+		if DirAccess.dir_exists_absolute(folder):
+			for file in DirAccess.get_files_at(folder):
+				DirAccess.remove_absolute(folder.path_join(file))
+			DirAccess.remove_absolute(folder)
 
 
 func launch() -> void:
@@ -629,3 +630,40 @@ func test_a_written_bond_talk_offers_choices_and_interludes_wait_in_camp() -> vo
 	check(campaign.flags().has("honoured_dead"), "the choice sets its flag")
 	equal(main.session.saves.read("auto").campaign.talks.get("interlude_keep"), [0], "and is saved")
 	check(buttons(main.screen).any(func(button: Button) -> bool: return button.text == "Camp talk" and button.disabled), "nothing left to hear")
+
+
+func test_a_map_is_drawn_saved_and_fought_on() -> void:
+	await launch()
+	await press("Skirmish")
+	await press("Map editor")
+	var editor: Variant = main.screen
+	check(labels(editor).contains("Mark where the heroes start."), "a blank map is not ready")
+	await press("Heroes start")
+	for y in range(2, 6):
+		await mouse(Vector2i(0, y))
+	await press("Foes start")
+	for y in range(2, 6):
+		await mouse(Vector2i(11, y))
+	await press("Wall")
+	await mouse(Vector2i(6, 0))
+	equal(editor.map.terrain_at(Vector2i(6, 0)), "#", "the wall is painted")
+	await press("Chest")
+	await mouse(Vector2i(5, 4))
+	equal(editor.map.objects.size(), 1, "the chest is placed")
+	editor.name_edit.text = "Test field"
+	editor.name_edit.text_changed.emit("Test field")
+	check(labels(editor).contains("Yes. Every starting cell can be reached on foot."), "now it is ready")
+	await press("Save")
+	check(main.session.maps.maps().size() == 1, "saved")
+	await press("Close")
+	await press("Copy as text")
+	var shared: Array = main.screen.modal.body.get_children().filter(func(node: Node) -> bool: return node is TextEdit)
+	check(shared.size() == 1 and shared[0].text.begins_with("ironvale-map:"), "shown as a line of text")
+	await press("Close")
+	check(editor.paste(editor.map.to_text()), "pasting a shared map opens it")
+	await press("Back")
+	await press("Test field")
+	check(main.screen.plan.custom != null and main.screen.plan.custom.name == "Test field", "the skirmish uses the drawn map")
+	await press("Fight")
+	check(main.screen is BattleScreen, "and it can be fought")
+	equal(main.screen.battle.objects.size(), 1, "with its chest")

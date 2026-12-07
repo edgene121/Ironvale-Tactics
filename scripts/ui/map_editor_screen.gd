@@ -1,0 +1,235 @@
+extends "res://scripts/ui/screen.gd"
+## Draws skirmish maps: paint terrain, objects and both sides' starting zones,
+## see what still stops the map from being fought on, save it, and share it as
+## a line of text.
+
+const Battle := preload("res://scripts/battle.gd")
+const BoardView := preload("res://scripts/ui/board_view.gd")
+const CustomMap := preload("res://scripts/skirmish/custom_map.gd")
+const Grid := preload("res://scripts/battle_grid.gd")
+
+const PALETTE_WIDTH := 200
+const SIDE_WIDTH := 300
+const DEFAULT_SIZE := Vector2i(12, 9)
+## Zone brushes, by the team number CustomMap uses.
+const ZONE_NAMES: Array[String] = ["Heroes start", "Foes start"]
+
+var map: CustomMap
+## What a click paints: "terrain", "object", "zone" or "erase", and which one.
+var brush_kind := "terrain"
+var brush_value: Variant = "."
+var board: BoardView
+var name_edit: LineEdit
+var width_box: SpinBox
+var height_box: SpinBox
+var _palette: VBoxContainer
+var _board_holder: Control
+var _report: VBoxContainer
+
+
+## Opens `drawn` for editing, or a blank map.
+func _init(game_session: Session, drawn: Variant = null) -> void:
+	super(game_session)
+	map = drawn if drawn is CustomMap else CustomMap.blank(DEFAULT_SIZE.x, DEFAULT_SIZE.y, _ground())
+
+
+func _ready() -> void:
+	var content := UiKit.page(self)
+	var top := UiKit.row(10)
+	name_edit = LineEdit.new()
+	name_edit.text = map.name
+	name_edit.max_length = CustomMap.NAME_LENGTH
+	name_edit.custom_minimum_size.x = 220
+	name_edit.text_changed.connect(func(text: String) -> void:
+		map.name = text
+		_show_report()
+	)
+	width_box = _size_box(map.size().x, CustomMap.MIN_SIZE.x, CustomMap.MissionDef.MAX_SIZE.x)
+	height_box = _size_box(map.size().y, CustomMap.MIN_SIZE.y, CustomMap.MissionDef.MAX_SIZE.y)
+	UiKit.add_all(top, [
+		UiKit.heading("Map editor"), UiKit.label("Name", UiKit.MUTED), name_edit,
+		UiKit.label("Size", UiKit.MUTED), width_box, UiKit.label("by", UiKit.MUTED), height_box,
+		UiKit.button("Resize", resize_map),
+	])
+	content.add_child(top)
+	var columns := UiKit.row(12)
+	columns.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_palette = UiKit.column(4)
+	_board_holder = Control.new()
+	_board_holder.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_board_holder.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_report = UiKit.column(8)
+	UiKit.add_all(columns, [
+		UiKit.panel(UiKit.scrolling(_palette), PALETTE_WIDTH),
+		UiKit.panel(_board_holder),
+		UiKit.panel(UiKit.scrolling(_report), SIDE_WIDTH),
+	])
+	content.add_child(columns)
+	var actions := UiKit.row()
+	UiKit.add_all(actions, [
+		UiKit.button("Save", save_map),
+		UiKit.button("Copy as text", copy_text),
+		UiKit.button("Paste text", open_paste),
+		UiKit.button("New map", func() -> void: go("editor")),
+		UiKit.button("Back", go.bind("skirmish", "title")),
+	])
+	content.add_child(actions)
+	_build_palette()
+	refresh()
+
+
+## Chooses what clicks paint.
+func choose_brush(kind: String, value: Variant) -> void:
+	brush_kind = kind
+	brush_value = value
+	_build_palette()
+
+
+## Applies the brush to `cell`.
+func paint(cell: Vector2i) -> void:
+	match brush_kind:
+		"terrain":
+			map.paint_terrain(cell, brush_value)
+		"object":
+			map.place_object(cell, brush_value)
+		"zone":
+			map.paint_zone(cell, brush_value)
+		"erase":
+			map.erase(cell)
+	refresh()
+
+
+func resize_map() -> void:
+	map.resize(int(width_box.value), int(height_box.value), _ground())
+	refresh()
+
+
+## Saves the map, once nothing stops it from being fought on.
+func save_map() -> void:
+	var problems := map.problems(session.data.terrain)
+	if not problems.is_empty():
+		notify("Not yet", "The map cannot be saved until it is ready:\n" + "\n".join(problems))
+		return
+	if session.maps.save(map) != OK:
+		notify("Not saved", "The map could not be written.")
+		return
+	notify("Saved", "'%s' is in the skirmish menu." % map.name)
+
+
+## Shows the map as a line of text, and puts it on the clipboard where there is one.
+func copy_text() -> void:
+	var text := map.to_text()
+	var dialog := Modal.new("Share map")
+	var note := "Anyone can paste this line into their own map editor."
+	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+		DisplayServer.clipboard_set(text)
+		note = "Copied to the clipboard. " + note
+	var field := TextEdit.new()
+	field.custom_minimum_size = Vector2(460, 120)
+	field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	field.editable = false
+	field.text = text
+	UiKit.add_all(dialog.body, [UiKit.paragraph(note, UiKit.MUTED), field])
+	dialog.add_button("Close", dialog.close)
+	open(dialog)
+
+
+func open_paste() -> void:
+	var dialog := Modal.new("Paste a map")
+	var field := TextEdit.new()
+	field.custom_minimum_size = Vector2(460, 120)
+	field.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	if DisplayServer.has_feature(DisplayServer.FEATURE_CLIPBOARD):
+		field.text = DisplayServer.clipboard_get()
+	dialog.body.add_child(field)
+	dialog.add_button("Open", func() -> void: paste(field.text))
+	dialog.add_button("Cancel", dialog.close)
+	open(dialog)
+
+
+## Opens the map in shared `text`, if it is one this game can draw.
+func paste(text: String) -> bool:
+	var errors: Array[String] = []
+	var pasted: CustomMap = CustomMap.from_text(text, errors)
+	if pasted != null:
+		var terrain := session.data.terrain
+		var unknown := Array(pasted.rows).any(func(row: String) -> bool:
+			return Array(row.split("")).any(func(symbol: String) -> bool: return not terrain.has(symbol))
+		)
+		if unknown:
+			errors.append("The map uses ground this game does not have.")
+	if not errors.is_empty():
+		notify("Could not open", "\n".join(errors))
+		return false
+	close_dialog()
+	map = pasted
+	name_edit.text = map.name
+	width_box.value = map.size().x
+	height_box.value = map.size().y
+	refresh()
+	return true
+
+
+func refresh() -> void:
+	UiKit.clear(_board_holder)
+	var preview := Battle.new(Grid.new(map.rows, session.data.terrain))
+	preview.place_objects(map.object_templates(), session.data.object_rules)
+	board = BoardView.new(preview)
+	board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	board.marks = {"move": map.player_zone, "reach": map.enemy_zone}
+	board.show_everything = true
+	board.cell_clicked.connect(paint)
+	board.back_requested.connect(func() -> void: choose_brush("erase", null))
+	_board_holder.add_child(board)
+	_show_report()
+
+
+func _show_report() -> void:
+	UiKit.clear(_report)
+	_report.add_child(UiKit.label("Ready to fight?", UiKit.ACCENT))
+	var problems := map.problems(session.data.terrain)
+	if problems.is_empty():
+		_report.add_child(UiKit.paragraph("Yes. Every starting cell can be reached on foot.", UiKit.GOOD))
+	for problem in problems:
+		_report.add_child(UiKit.paragraph(problem, UiKit.BAD, UiKit.SMALL_SIZE))
+	_report.add_child(UiKit.paragraph(
+		"Blue cells: where the heroes start (up to six take the field). Red cells: where the foes start; "
+		+ "the seed picks them, the goal and the weather. Right click picks the eraser.",
+		UiKit.MUTED, UiKit.SMALL_SIZE
+	))
+
+
+func _build_palette() -> void:
+	UiKit.clear(_palette)
+	_palette.add_child(UiKit.label("Ground", UiKit.ACCENT))
+	var terrain := session.data.terrain
+	for symbol: String in terrain:
+		_palette.add_child(_brush_button(terrain[symbol].name, "terrain", symbol))
+	if session.data.object_rules != null:
+		_palette.add_child(UiKit.label("Objects", UiKit.ACCENT))
+		for kind in CustomMap.KINDS:
+			_palette.add_child(_brush_button(kind.capitalize(), "object", kind))
+	_palette.add_child(UiKit.label("Zones", UiKit.ACCENT))
+	for team in ZONE_NAMES.size():
+		_palette.add_child(_brush_button(ZONE_NAMES[team], "zone", team))
+	_palette.add_child(_brush_button("Eraser", "erase", null))
+
+
+func _brush_button(text: String, kind: String, value: Variant) -> Button:
+	var button := UiKit.button(text, choose_brush.bind(kind, value))
+	button.disabled = brush_kind == kind and typeof(brush_value) == typeof(value) and brush_value == value
+	return button
+
+
+func _size_box(value: int, low: int, high: int) -> SpinBox:
+	var box := SpinBox.new()
+	box.min_value = low
+	box.max_value = high
+	box.value = value
+	return box
+
+
+## The ground a new map, or new rows, are laid with.
+func _ground() -> String:
+	var rules := session.data.skirmish_rules
+	return rules.terrain["open"] if rules != null else session.data.terrain.keys()[0]

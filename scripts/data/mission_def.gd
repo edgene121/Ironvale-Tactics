@@ -108,7 +108,8 @@ func _init(
 	if reader.error_count() == errors_before:
 		_validate_positions(reader, terrain)
 		_validate_events(reader, terrain)
-		_validate_objects(reader, terrain, object_rules)
+		for problem in object_problems(rows, deployment, objects, terrain):
+			reader.error(problem)
 
 
 ## Reads who a character is. A name is required unless `default_name` is given.
@@ -237,29 +238,34 @@ func _check_objective(reader: Reader, terrain: Dictionary, goal: Objective) -> v
 
 
 ## One object to a cell, each on ground that suits it: ladders against walls
-## that cannot be broken, everything else on ground a hero can walk.
-func _validate_objects(reader: Reader, terrain: Dictionary, rules: ObjectRules) -> void:
-	var bounds := Rect2i(Vector2i.ZERO, Vector2i(rows[0].length(), rows.size()))
+## that cannot be broken, everything else on ground a hero can walk. The map
+## editor checks its maps with this too.
+static func object_problems(
+	map_rows: PackedStringArray, starts: Array[Vector2i], placed_objects: Array[MapObject], terrain: Dictionary
+) -> Array[String]:
+	var problems: Array[String] = []
+	var bounds := Rect2i(Vector2i.ZERO, Vector2i(map_rows[0].length(), map_rows.size()))
 	var used := {}
-	for placed in objects:
+	for placed in placed_objects:
 		var where := "the %s at %s" % [placed.kind, placed.cell]
 		if not bounds.has_point(placed.cell):
-			reader.error("%s is outside the map" % where)
+			problems.append("%s is outside the map" % where)
 			continue
 		if used.has(placed.cell):
-			reader.error("%s shares its cell with another object" % where)
+			problems.append("%s shares its cell with another object" % where)
 		used[placed.cell] = true
-		var ground: Defs.TerrainDef = terrain[rows[placed.cell.y][placed.cell.x]]
+		var ground: Defs.TerrainDef = terrain[map_rows[placed.cell.y][placed.cell.x]]
 		if placed.kind == "ladder":
 			if not ground.costs.is_empty() or ground.durability > 0:
-				reader.error("%s must stand against a wall that cannot be broken" % where)
+				problems.append("%s must stand against a wall that cannot be broken" % where)
 		elif ground.cost_for("foot") == 0:
-			reader.error("%s must be on ground a hero can walk" % where)
+			problems.append("%s must be on ground a hero can walk" % where)
 		for cell in placed.cells:
 			if not bounds.has_point(cell):
-				reader.error("%s changes %s, outside the map" % [where, cell])
-		if placed.kind == "trap" and deployment.has(placed.cell):
-			reader.error("%s is under a hero's starting place" % where)
+				problems.append("%s changes %s, outside the map" % [where, cell])
+		if placed.kind == "trap" and starts.has(placed.cell):
+			problems.append("%s is under a hero's starting place" % where)
+	return problems
 
 
 ## Events must name things that exist: cells on the map, terrain, foes, and

@@ -4,12 +4,16 @@ extends RefCounted
 
 const Battle := preload("res://scripts/battle.gd")
 const Campaign := preload("res://scripts/campaign/campaign.gd")
+const CustomMap := preload("res://scripts/skirmish/custom_map.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
+const MapLibrary := preload("res://scripts/skirmish/map_library.gd")
 const SaveGame := preload("res://scripts/campaign/save_game.gd")
 const Skirmish := preload("res://scripts/skirmish/skirmish.gd")
 
 var data: GameData
 var saves: SaveGame
+## Skirmish maps drawn in the editor, kept beside the saves.
+var maps: MapLibrary
 ## Null until a campaign is started or loaded.
 var campaign: Campaign
 ## The skirmish last set up, so that it can be fought again.
@@ -19,6 +23,7 @@ var skirmish: Skirmish
 func _init(game_data: GameData, save_directory: String) -> void:
 	data = game_data
 	saves = SaveGame.new(data, save_directory)
+	maps = MapLibrary.new(save_directory.path_join("maps"))
 
 
 ## Starts a campaign at the difficulty `difficulty_id`, or the usual one.
@@ -37,10 +42,11 @@ func load_game(slot: String) -> SaveGame.Loaded:
 
 ## Sets up a skirmish for the open company. Without one, a stand-in company
 ## fights, and nothing it gains is kept.
-func plan_skirmish(seed_text: String, difficulty_id: String) -> Skirmish:
+## `drawn` is a map from the editor to fight on instead of a generated one.
+func plan_skirmish(seed_text: String, difficulty_id: String, drawn: CustomMap = null) -> Skirmish:
 	var company := campaign if campaign != null else Campaign.new(data)
 	var difficulty := data.skirmish_rules.difficulty(difficulty_id)
-	return Skirmish.new(data, seed_text, difficulty, company, campaign == null)
+	return Skirmish.new(data, seed_text, difficulty, company, campaign == null, drawn)
 
 
 ## A fresh start of the battle `battle` was fought for.
