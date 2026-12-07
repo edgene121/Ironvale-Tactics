@@ -4,7 +4,6 @@ extends "res://scripts/ui/screen.gd"
 ## a line of text.
 
 const Battle := preload("res://scripts/battle.gd")
-const BoardView := preload("res://scripts/ui/board_view.gd")
 const CustomMap := preload("res://scripts/skirmish/custom_map.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
 
@@ -176,7 +175,7 @@ func refresh() -> void:
 	UiKit.clear(_board_holder)
 	var preview := Battle.new(Grid.new(map.rows, session.data.terrain))
 	preview.place_objects(map.object_templates(), session.data.object_rules)
-	board = BoardView.new(preview)
+	board = board_for(preview)
 	board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	board.marks = {"move": map.player_zone, "reach": map.enemy_zone}
 	board.show_everything = true

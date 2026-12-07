@@ -18,7 +18,6 @@ const MARK_COLORS := {
 ## Ground threatened by the enemy under the pointer is boxed rather than tinted,
 ## so that it stays readable over the other marks.
 const DANGER_COLOR := Color(1.0, 0.2, 0.15, 0.95)
-const TEAM_COLORS := [Color("3d7bd9"), Color("c4453c")]
 ## Links between bonded heroes standing side by side.
 const BOND_COLOR := Color(0.95, 0.65, 0.85, 0.9)
 ## Flames on burning ground, and the dark over cells nobody on our side can see.
@@ -48,6 +47,10 @@ var focus: Unit
 var hover := NOWHERE
 ## Draws every unit and no fog, for replays.
 var show_everything := false
+## The heroes' and the foes' colours, from the player's settings.
+var team_colors: Array = [Color("3d7bd9"), Color("c4453c")]
+## How many times as fast as usual floating numbers rise.
+var speed := 1.0
 ## Mark kind -> cells to tint.
 var marks := {}
 var _floaters: Array[Floater] = []
@@ -119,7 +122,7 @@ func _process(delta: float) -> void:
 		return
 	for floater in _floaters.duplicate():
 		floater.age += delta
-		if floater.age >= FLOAT_SECONDS:
+		if floater.age >= FLOAT_SECONDS / speed:
 			_floaters.erase(floater)
 	queue_redraw()
 
@@ -148,7 +151,7 @@ func _draw() -> void:
 			_draw_unit(unit)
 	for floater in _floaters:
 		if floater.age >= 0.0:
-			var rise := 0.45 - floater.age / FLOAT_SECONDS * 0.6
+			var rise := 0.45 - floater.age * speed / FLOAT_SECONDS * 0.6
 			_text(floater.cell, floater.text, rise, 17, floater.color)
 
 
@@ -218,7 +221,7 @@ func _draw_unit(unit: Unit) -> void:
 	var rect := cell_rect(unit.cell)
 	var tile := rect.size.x
 	var center := rect.get_center()
-	var color: Color = TEAM_COLORS[unit.team]
+	var color: Color = team_colors[unit.team]
 	if unit.team == battle.active_team and unit.has_acted:
 		color = color.darkened(0.45)
 	if unit == focus:
@@ -235,6 +238,12 @@ func _draw_unit(unit: Unit) -> void:
 	elif unit.mounted:
 		draw_rect(Rect2(center + Vector2(-tile * 0.42, tile * 0.08), Vector2(tile * 0.84, tile * 0.16)), color.darkened(0.3))
 	draw_circle(center, tile * 0.32, color)
+	# Foes also carry a notch at the top, so the sides never rest on colour alone.
+	if unit.team != Unit.Team.PLAYER:
+		draw_colored_polygon(PackedVector2Array([
+			center + Vector2(-tile * 0.12, -tile * 0.3), center + Vector2(tile * 0.12, -tile * 0.3),
+			center + Vector2(0, -tile * 0.44),
+		]), color.darkened(0.4))
 	_text(unit.cell, unit.character.class_def.glyph, 0.57, int(tile * 0.26), Color.WHITE)
 	var bar := Rect2(rect.position + Vector2(tile * 0.12, tile * 0.85), Vector2(tile * 0.76, maxf(tile * 0.09, 4.0)))
 	draw_rect(bar.grow(1), Color(0, 0, 0, 0.8))

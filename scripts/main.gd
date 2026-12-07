@@ -13,6 +13,7 @@ const ResultScreen := preload("res://scripts/ui/result_screen.gd")
 const SaveGame := preload("res://scripts/campaign/save_game.gd")
 const Screen := preload("res://scripts/ui/screen.gd")
 const Session := preload("res://scripts/campaign/session.gd")
+const SettingsScreen := preload("res://scripts/ui/settings_screen.gd")
 const ShopScreen := preload("res://scripts/ui/shop_screen.gd")
 const SkirmishScreen := preload("res://scripts/ui/skirmish_screen.gd")
 const TitleScreen := preload("res://scripts/ui/title_screen.gd")
@@ -37,7 +38,13 @@ func _ready() -> void:
 		_report_broken_data(data.errors)
 		return
 	session = Session.new(data, save_directory)
+	apply_settings()
 	show_screen("title")
+
+
+## Sizes the whole interface by the player's chosen scale.
+func apply_settings() -> void:
+	get_tree().root.content_scale_factor = session.settings.ui_scale
 
 
 func show_screen(destination: String, payload: Variant = null) -> void:
@@ -65,6 +72,8 @@ func show_screen(destination: String, payload: Variant = null) -> void:
 			next = MapEditorScreen.new(session, payload)
 		"hall":
 			next = HallScreen.new(session, payload)
+		"settings":
+			next = SettingsScreen.new(session, payload)
 		"quit":
 			get_tree().quit()
 			return
@@ -77,6 +86,8 @@ func show_screen(destination: String, payload: Variant = null) -> void:
 		screen.queue_free()
 	screen = next
 	screen.navigate.connect(show_screen)
+	if screen.has_signal("settings_changed"):
+		screen.settings_changed.connect(apply_settings)
 	add_child(screen)
 
 

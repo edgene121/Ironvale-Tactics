@@ -2,6 +2,7 @@ extends Control
 ## Base of every full-window screen. A screen never replaces itself; it asks the
 ## main scene to by emitting `navigate`.
 
+const BoardView := preload("res://scripts/ui/board_view.gd")
 const Modal := preload("res://scripts/ui/modal.gd")
 const Session := preload("res://scripts/campaign/session.gd")
 const SlotDialog := preload("res://scripts/ui/slot_dialog.gd")
@@ -17,6 +18,14 @@ var modal: Modal
 func _init(game_session: Session) -> void:
 	session = game_session
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+
+## A board for `shown`, in the player's team colours and animation speed.
+func board_for(shown: RefCounted) -> BoardView:
+	var board := BoardView.new(shown)
+	board.team_colors = session.settings.team_colors()
+	board.speed = session.settings.animation_speed
+	return board
 
 
 func go(destination: String, payload: Variant = null) -> void:

@@ -2,7 +2,6 @@ extends "res://scripts/ui/screen.gd"
 ## Sets up a skirmish on a generated map or one drawn in the editor: a seed, a
 ## difficulty and a look at the ground and the foes before committing.
 
-const BoardView := preload("res://scripts/ui/board_view.gd")
 const CustomMap := preload("res://scripts/skirmish/custom_map.gd")
 const Describe := preload("res://scripts/ui/describe.gd")
 const Skirmish := preload("res://scripts/skirmish/skirmish.gd")
@@ -128,7 +127,7 @@ func refresh() -> void:
 		choice.disabled = difficulty.id == difficulty_id
 		_difficulties.add_child(choice)
 	UiKit.clear(_preview)
-	var board := BoardView.new(plan.create_battle())
+	var board := board_for(plan.create_battle())
 	board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_preview.add_child(board)
 	UiKit.clear(_details)

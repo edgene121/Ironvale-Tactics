@@ -9,6 +9,7 @@ const GameData := preload("res://scripts/data/game_data.gd")
 const MapLibrary := preload("res://scripts/skirmish/map_library.gd")
 const Profile := preload("res://scripts/campaign/profile.gd")
 const SaveGame := preload("res://scripts/campaign/save_game.gd")
+const Settings := preload("res://scripts/settings.gd")
 const Skirmish := preload("res://scripts/skirmish/skirmish.gd")
 const Unit := preload("res://scripts/unit.gd")
 
@@ -18,6 +19,8 @@ var saves: SaveGame
 var maps: MapLibrary
 ## Achievements and skirmish victories, across every campaign.
 var profile: Profile
+## The player's preferences, kept beside the saves.
+var settings: Settings
 ## Null until a campaign is started or loaded.
 var campaign: Campaign
 ## The skirmish last set up, so that it can be fought again.
@@ -29,6 +32,7 @@ func _init(game_data: GameData, save_directory: String) -> void:
 	saves = SaveGame.new(data, save_directory)
 	maps = MapLibrary.new(save_directory.path_join("maps"))
 	profile = Profile.new(save_directory.path_join("profile.json"))
+	settings = Settings.new(save_directory.path_join("settings.json"))
 
 
 ## Starts a campaign at the difficulty `difficulty_id`, or the usual one.

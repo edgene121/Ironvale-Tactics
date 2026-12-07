@@ -4,7 +4,6 @@ extends "res://scripts/ui/screen.gd"
 const Actions := preload("res://scripts/actions.gd")
 const Battle := preload("res://scripts/battle.gd")
 const BattlePanel := preload("res://scripts/ui/battle_panel.gd")
-const BoardView := preload("res://scripts/ui/board_view.gd")
 const Campaign := preload("res://scripts/campaign/campaign.gd")
 const Defs := preload("res://scripts/data/defs.gd")
 const Describe := preload("res://scripts/ui/describe.gd")
@@ -54,7 +53,7 @@ func _ready() -> void:
 	UiKit.add_all(bar, [_headline, _end_turn_button, UiKit.button("Menu (Esc)", open_menu)])
 	var main := UiKit.row(10)
 	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	board = BoardView.new(battle)
+	board = board_for(battle)
 	panel = BattlePanel.new()
 	UiKit.add_all(main, [board, panel])
 	UiKit.add_all(content, [bar, main])
@@ -67,7 +66,7 @@ func _ready() -> void:
 		board.add_floating_text(cell, text, FLOAT_COLORS[kind])
 	)
 	enemy_timer = Timer.new()
-	enemy_timer.wait_time = ENEMY_STEP_SECONDS
+	enemy_timer.wait_time = ENEMY_STEP_SECONDS / session.settings.animation_speed
 	enemy_timer.timeout.connect(advance_enemy)
 	add_child(enemy_timer)
 
@@ -346,37 +345,60 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		return
 	if not event.is_pressed() or event.is_echo():
 		return
-	var key: Key = event.keycode
-	match key:
-		KEY_ESCAPE:
+	match session.settings.action_for(event):
+		"back":
 			if not step_back():
 				open_menu()
-		KEY_SPACE:
+		"end_turn":
 			end_turn()
-		KEY_ENTER:
-			finish()
-		KEY_R:
+		"confirm":
+			if phase == Phase.DONE:
+				finish()
+			elif board.hover != BoardView.NOWHERE:
+				click(board.hover)
+		"cursor_up":
+			move_cursor(Vector2i.UP)
+		"cursor_down":
+			move_cursor(Vector2i.DOWN)
+		"cursor_left":
+			move_cursor(Vector2i.LEFT)
+		"cursor_right":
+			move_cursor(Vector2i.RIGHT)
+		"restart":
 			ask_restart()
-		KEY_TAB:
+		"next_hero":
 			select_next()
-		KEY_W:
+		"wait":
 			wait_selected()
-		KEY_U:
+		"undo":
 			undo_move()
-		KEY_M:
+		"mount":
 			switch_mount()
-		KEY_E:
+		"work":
 			if not workable().is_empty():
 				work_object(workable()[0])
-		KEY_A:
+		"attack":
 			if selected != null:
 				choose(selected.attack_action())
 		_:
-			var index := key - KEY_1
+			var index: int = event.keycode - KEY_1
 			if index < 0 or index >= mini(options().size(), 9):
 				return
 			choose(options()[index])
 	get_viewport().set_input_as_handled()
+
+
+## Moves the keyboard cursor, which stands in for the mouse pointer: it starts
+## on the selected hero, or the first hero ready to act.
+func move_cursor(offset: Vector2i) -> void:
+	var from := board.hover
+	if from == BoardView.NOWHERE:
+		var ready := _ready_heroes()
+		from = selected.cell if selected != null else (ready[0].cell if not ready.is_empty() else Vector2i.ZERO)
+		offset = Vector2i.ZERO
+	var to := from + offset
+	if battle.grid.contains(to):
+		board._set_hover(to)
 
 
 ## --- Display -----------------------------------------------------------------

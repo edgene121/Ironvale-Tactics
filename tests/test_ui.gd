@@ -8,6 +8,7 @@ const CampaignScreen := preload("res://scripts/ui/campaign_screen.gd")
 const CompanyScreen := preload("res://scripts/ui/company_screen.gd")
 const ReplayScreen := preload("res://scripts/ui/replay_screen.gd")
 const ResultScreen := preload("res://scripts/ui/result_screen.gd")
+const SettingsScreen := preload("res://scripts/ui/settings_screen.gd")
 const ShopScreen := preload("res://scripts/ui/shop_screen.gd")
 const SkirmishScreen := preload("res://scripts/ui/skirmish_screen.gd")
 const TalkDialog := preload("res://scripts/ui/talk_dialog.gd")
@@ -27,6 +28,7 @@ func clean_up() -> void:
 	if main != null:
 		main.free()
 		main = null
+	tree.root.content_scale_factor = 1.0
 	for folder in [DIRECTORY.path_join("maps"), DIRECTORY]:
 		if DirAccess.dir_exists_absolute(folder):
 			for file in DirAccess.get_files_at(folder):
@@ -691,3 +693,55 @@ func test_the_hall_of_heroes_shows_deeds_and_achievements() -> void:
 	check(main.session.profile.has("first_blood"), "kept in the profile")
 	await press("Back")
 	check(main.screen is CampaignScreen, "back to the campaign")
+
+
+func test_settings_are_chosen_saved_and_used_in_battle() -> void:
+	await launch()
+	await press("Settings")
+	check(main.screen is SettingsScreen, "the settings screen")
+	await press("125%")
+	equal(tree.root.content_scale_factor, 1.25, "the interface grows at once")
+	await press("100%")
+	await press("x2")
+	await press("Red-green")
+	var settings: Variant = main.session.settings
+	equal(settings.palette, "deuteranopia", "palette chosen")
+	main.screen.start_rebinding("end_turn")
+	await settle()
+	check(labels(main.screen).contains("press a key"), "waits for a key")
+	await key(KEY_ESCAPE)
+	equal(settings.keys["end_turn"], KEY_SPACE, "escape keeps the old key")
+	main.screen.start_rebinding("end_turn")
+	await key(KEY_5)
+	check(main.screen.modal != null, "number keys are refused")
+	await press("Close")
+	main.screen.start_rebinding("end_turn")
+	await key(KEY_N)
+	equal(settings.keys["end_turn"], KEY_N, "N ends the turn now")
+	check(FileAccess.file_exists(DIRECTORY.path_join("settings.json")), "kept beside the saves")
+	await press("Back")
+	check(main.screen is TitleScreen, "back to the title")
+	await new_campaign()
+	await press("Begin mission")
+	var screen: BattleScreen = main.screen
+	equal(screen.board.team_colors, settings.team_colors(), "the board uses the palette")
+	equal(screen.enemy_timer.wait_time, BattleScreen.ENEMY_STEP_SECONDS / 2.0, "the enemy moves twice as fast")
+	await key(KEY_SPACE)
+	equal(screen.phase, BattleScreen.Phase.PLAYER, "space no longer ends the turn")
+	await key(KEY_N)
+	equal(screen.phase, BattleScreen.Phase.ENEMY, "N does")
+
+
+func test_the_keyboard_cursor_selects_and_moves_a_hero() -> void:
+	var screen: BattleScreen = await start_battle()
+	var hero := screen.battle.units[0]
+	await key(KEY_TAB)
+	var chosen := screen.selected
+	check(chosen != null, "a hero is selected")
+	await key(KEY_RIGHT)
+	equal(screen.board.hover, chosen.cell, "the cursor starts on the selected hero")
+	await key(KEY_RIGHT)
+	var goal := chosen.cell + Vector2i.RIGHT
+	equal(screen.board.hover, goal, "the cursor moves")
+	await key(KEY_ENTER)
+	equal(chosen.cell, goal, "enter stands in for a click")

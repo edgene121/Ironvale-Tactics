@@ -2,7 +2,6 @@ extends "res://scripts/ui/screen.gd"
 ## Watches a finished battle again from its first order, a step or a turn at a
 ## time or playing by itself, with the turn log beside the board.
 
-const BoardView := preload("res://scripts/ui/board_view.gd")
 const Campaign := preload("res://scripts/campaign/campaign.gd")
 const Replay := preload("res://scripts/replay.gd")
 const Unit := preload("res://scripts/unit.gd")
@@ -46,7 +45,7 @@ func _ready() -> void:
 	UiKit.add_all(main, [_board_holder, UiKit.panel(UiKit.scrolling(_log), 340)])
 	UiKit.add_all(content, [bar, main])
 	play_timer = Timer.new()
-	play_timer.wait_time = PLAY_SECONDS
+	play_timer.wait_time = PLAY_SECONDS / session.settings.animation_speed
 	play_timer.timeout.connect(_on_tick)
 	add_child(play_timer)
 	_show_battle()
@@ -99,7 +98,7 @@ func _show_battle() -> void:
 	if replay.is_empty():
 		refresh()
 		return
-	board = BoardView.new(replay.battle)
+	board = board_for(replay.battle)
 	# Nothing is hidden in a replay, fog or no fog.
 	board.show_everything = true
 	board.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
