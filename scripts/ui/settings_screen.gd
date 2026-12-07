@@ -48,12 +48,10 @@ func refresh() -> void:
 		func(value: float) -> String: return "x%s" % str(value)))
 	_body.add_child(_choices("Text size", Settings.TEXT_SIZES, settings.text_size, choose_text_size,
 		func(value: int) -> String: return "%d pt" % value))
-	var contrast := UiKit.row()
-	var caption := UiKit.label("High contrast", UiKit.ACCENT)
-	caption.custom_minimum_size.x = ACTION_WIDTH
-	UiKit.add_all(contrast, [caption, UiKit.button("On" if settings.high_contrast else "Off", toggle_contrast,
-		"Bright edges on frames, buttons and units")])
-	_body.add_child(contrast)
+	_body.add_child(_toggle("High contrast", settings.high_contrast, toggle_contrast,
+		"Bright edges on frames, buttons and units"))
+	_body.add_child(_toggle("Field notes", settings.show_hints, toggle_hints,
+		"A word on each new thing a battle brings, given once"))
 	_body.add_child(UiKit.label("Team colours", UiKit.ACCENT))
 	for id: String in Settings.PALETTES:
 		var entry := UiKit.row()
@@ -104,6 +102,22 @@ func _choices(title: String, options: Array, current: float, action: Callable, t
 		pick.disabled = is_equal_approx(float(option), current)
 		entry.add_child(pick)
 	return entry
+
+
+## A labelled row with one button saying whether `value` is on.
+func _toggle(title: String, value: bool, action: Callable, tooltip: String) -> Control:
+	var entry := UiKit.row()
+	var caption := UiKit.label(title, UiKit.ACCENT)
+	caption.custom_minimum_size.x = ACTION_WIDTH
+	var button := UiKit.button("On" if value else "Off", action, tooltip)
+	button.name = title
+	UiKit.add_all(entry, [caption, button])
+	return entry
+
+
+func toggle_hints() -> void:
+	session.settings.show_hints = not session.settings.show_hints
+	_changed()
 
 
 func choose_scale(value: float) -> void:

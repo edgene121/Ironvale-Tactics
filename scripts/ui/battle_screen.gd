@@ -7,6 +7,8 @@ const BattlePanel := preload("res://scripts/ui/battle_panel.gd")
 const Campaign := preload("res://scripts/campaign/campaign.gd")
 const Defs := preload("res://scripts/data/defs.gd")
 const Describe := preload("res://scripts/ui/describe.gd")
+const Hints := preload("res://scripts/campaign/hints.gd")
+const Settings := preload("res://scripts/settings.gd")
 const EnemyAI := preload("res://scripts/enemy_ai.gd")
 const HelpDialog := preload("res://scripts/ui/help_dialog.gd")
 const TalkDialog := preload("res://scripts/ui/talk_dialog.gd")
@@ -36,6 +38,10 @@ var enemy_timer: Timer
 var _report: Campaign.Report
 var _headline: Label
 var _end_turn_button: Button
+## Field notes still to be read in this battle, and where they are shown.
+var notes: Array[String] = []
+var _notes_bar: HBoxContainer
+var _note: Label
 
 
 func _init(game_session: Session, shown: Battle) -> void:
@@ -49,14 +55,21 @@ func _ready() -> void:
 	_headline = UiKit.label("", UiKit.ACCENT)
 	_headline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_headline.clip_text = true
-	_end_turn_button = UiKit.button("End turn (Space)", end_turn)
-	UiKit.add_all(bar, [_headline, _end_turn_button, UiKit.button("Menu (Esc)", open_menu)])
+	var keys := session.settings.keys
+	_end_turn_button = UiKit.button("End turn (%s)" % Settings.key_name(keys["end_turn"]), end_turn)
+	UiKit.add_all(bar, [_headline, _end_turn_button, UiKit.button("Menu (%s)" % Settings.key_name(keys["back"]), open_menu)])
+	_notes_bar = UiKit.row(10)
+	_note = UiKit.paragraph("", UiKit.ACCENT, UiKit.SMALL_SIZE)
+	UiKit.add_all(_notes_bar, [_note, UiKit.button("Got it", next_note), UiKit.button("No more notes", stop_notes)])
 	var main := UiKit.row(10)
 	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	board = board_for(battle)
 	panel = BattlePanel.new()
 	UiKit.add_all(main, [board, panel])
-	UiKit.add_all(content, [bar, main])
+	UiKit.add_all(content, [bar, _notes_bar, main])
+	if session.settings.show_hints:
+		notes = session.profile.hints.fresh(battle)
+	_show_note()
 
 	board.cell_clicked.connect(click)
 	board.cell_hovered.connect(func(_cell: Vector2i) -> void: _show_pointer())
@@ -74,6 +87,32 @@ func _ready() -> void:
 	panel.add_message("Objective: " + battle.objective.describe())
 	battle.check_events()
 	_resume_battle()
+
+
+## --- Field notes -------------------------------------------------------------
+
+
+## Marks the note shown as read and shows the next, if any.
+func next_note() -> void:
+	if notes.is_empty():
+		return
+	session.profile.hints.mark(notes.pop_front())
+	session.profile.save()
+	_show_note()
+
+
+## Turns field notes off for good; they can be turned on in the settings.
+func stop_notes() -> void:
+	notes.clear()
+	session.settings.show_hints = false
+	session.settings.save()
+	_show_note()
+
+
+func _show_note() -> void:
+	_notes_bar.visible = not notes.is_empty()
+	if not notes.is_empty():
+		_note.text = "Field note: " + Hints.NOTES[notes[0]]
 
 
 ## --- Player commands ---------------------------------------------------------

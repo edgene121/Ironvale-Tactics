@@ -830,3 +830,19 @@ func test_saves_are_copied_shared_and_deleted_on_the_saves_screen() -> void:
 	check(not main.session.saves.exists("auto"), "the first save in the list deleted")
 	await press("Load")
 	check(main.screen is CampaignScreen, "a copy loads")
+
+
+func test_field_notes_are_given_once_in_battle() -> void:
+	var screen: BattleScreen = await start_battle()
+	var first: Array[String] = screen.notes.duplicate()
+	check(not first.is_empty(), "the first battle has something to say")
+	check(screen._notes_bar.visible, "shown above the board")
+	await press("Got it")
+	check(main.session.profile.hints.seen.has(first[0]), "the note read is remembered")
+	equal(screen.notes.size(), first.size() - 1, "and the next is shown")
+	await press("No more notes")
+	check(not screen._notes_bar.visible, "hidden")
+	check(not main.session.settings.show_hints, "and turned off")
+	main.show_screen("battle", main.session.campaign.create_battle())
+	await settle()
+	check(main.screen.notes.is_empty(), "none once they are off")

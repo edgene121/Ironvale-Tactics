@@ -46,6 +46,8 @@ var animation_speed := 1.0
 var text_size := 15
 ## Bright edges on frames, buttons and the units on the board.
 var high_contrast := false
+## Field notes on what a battle brings that is new.
+var show_hints := true
 ## Action -> Key.
 var keys := {}
 
@@ -109,7 +111,7 @@ func to_dict() -> Dictionary:
 		bound[action] = key_name(keys[action])
 	return {
 		"ui_scale": ui_scale, "palette": palette, "animation_speed": animation_speed, "text_size": text_size,
-		"high_contrast": high_contrast, "keys": bound,
+		"high_contrast": high_contrast, "show_hints": show_hints, "keys": bound,
 	}
 
 
@@ -121,6 +123,8 @@ func apply_dict(saved: Dictionary) -> void:
 	text_size = int(nearest(TEXT_SIZES, float(saved.get("text_size", 15))))
 	var contrast: Variant = saved.get("high_contrast", false)
 	high_contrast = contrast is bool and contrast
+	var hinting: Variant = saved.get("show_hints", true)
+	show_hints = hinting if hinting is bool else true
 	var chosen: Variant = saved.get("palette", "standard")
 	palette = chosen if chosen is String and PALETTES.has(chosen) else "standard"
 	reset_keys()

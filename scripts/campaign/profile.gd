@@ -1,10 +1,11 @@
 extends RefCounted
 ## What belongs to the player rather than to one campaign: achievements
-## earned, skirmishes won and their best records, and what the codex has found,
-## ever. Kept in a small file beside the saves.
+## earned, skirmishes won and their best records, what the codex has found and
+## which field notes were given, ever. Kept in a small file beside the saves.
 
 const AchievementDef := preload("res://scripts/data/achievement_def.gd")
 const Codex := preload("res://scripts/campaign/codex.gd")
+const Hints := preload("res://scripts/campaign/hints.gd")
 const Records := preload("res://scripts/skirmish/records.gd")
 
 var path: String
@@ -14,6 +15,8 @@ var skirmish_wins := 0
 var codex := Codex.new()
 ## Best victory on each skirmish.
 var records := Records.new()
+## Field notes already given.
+var hints := Hints.new()
 
 
 func _init(profile_path: String) -> void:
@@ -28,6 +31,7 @@ func load_file() -> void:
 	skirmish_wins = 0
 	codex.clear()
 	records.apply_dict({})
+	hints.apply_list([])
 	if not FileAccess.file_exists(path):
 		return
 	var parser := JSON.new()
@@ -42,6 +46,7 @@ func load_file() -> void:
 	skirmish_wins = maxi(int(saved.get("skirmish_wins", 0)), 0)
 	codex.apply_dict(saved.get("codex", {}))
 	records.apply_dict(saved.get("records", {}))
+	hints.apply_list(saved.get("hints", []))
 
 
 func save() -> Error:
@@ -53,6 +58,7 @@ func save() -> Error:
 		return FileAccess.get_open_error()
 	file.store_string(JSON.stringify({
 		"achievements": earned, "skirmish_wins": skirmish_wins, "codex": codex.to_dict(), "records": records.to_dict(),
+		"hints": hints.to_list(),
 	}, "\t"))
 	file.close()
 	return OK
