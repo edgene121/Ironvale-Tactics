@@ -4,6 +4,7 @@ extends "res://scripts/ui/screen.gd"
 
 const Campaign := preload("res://scripts/campaign/campaign.gd")
 const Replay := preload("res://scripts/replay.gd")
+const Settings := preload("res://scripts/settings.gd")
 const Unit := preload("res://scripts/unit.gd")
 
 const PLAY_SECONDS := 0.45
@@ -18,6 +19,9 @@ var _status: Label
 var _log: Label
 var _board_holder: Control
 var _play_button: Button
+var _speeds: HBoxContainer
+## How many times as fast as usual the replay plays by itself.
+var speed := 1.0
 
 
 func _init(game_session: Session, finished: Campaign.Report) -> void:
@@ -32,9 +36,10 @@ func _ready() -> void:
 	_status = UiKit.label("", UiKit.ACCENT)
 	_status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_play_button = UiKit.button("Play", toggle_play)
+	_speeds = UiKit.row(4)
 	UiKit.add_all(bar, [
 		_status, UiKit.button("Restart", restart), UiKit.button("Step", step),
-		UiKit.button("Next turn", step_turn), _play_button, UiKit.button("Back", go.bind("result", report)),
+		UiKit.button("Next turn", step_turn), _play_button, _speeds, UiKit.button("Back", go.bind("result", report)),
 	])
 	var main := UiKit.row(10)
 	main.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -45,10 +50,21 @@ func _ready() -> void:
 	UiKit.add_all(main, [_board_holder, UiKit.panel(UiKit.scrolling(_log), 340)])
 	UiKit.add_all(content, [bar, main])
 	play_timer = Timer.new()
-	play_timer.wait_time = PLAY_SECONDS / session.settings.animation_speed
-	play_timer.timeout.connect(_on_tick)
 	add_child(play_timer)
+	set_speed(session.settings.animation_speed)
+	play_timer.timeout.connect(_on_tick)
 	_show_battle()
+
+
+## Plays by itself `value` times as fast as usual, for this replay only.
+func set_speed(value: float) -> void:
+	speed = value
+	play_timer.wait_time = PLAY_SECONDS / speed
+	UiKit.clear(_speeds)
+	for option: float in Settings.SPEEDS:
+		var pick := UiKit.button("x%s" % str(option), set_speed.bind(option))
+		pick.disabled = is_equal_approx(option, speed)
+		_speeds.add_child(pick)
 
 
 func restart() -> void:

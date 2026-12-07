@@ -992,3 +992,28 @@ func test_foresight_is_offered_on_story() -> void:
 	check(story.modal != null and labels(story.modal).contains(":"), "the enemy's turn is told")
 	await press("Close")
 	equal(story.phase, BattleScreen.Phase.PLAYER, "and the heroes' turn goes on")
+
+
+func test_every_threat_can_be_shown_and_replays_change_speed() -> void:
+	var screen: BattleScreen = await start_battle()
+	await key(KEY_T)
+	check(screen.show_threat, "threats shown")
+	var boxed: Array = screen.board.marks.get("danger", [])
+	check(not boxed.is_empty(), "the cells foes could strike are boxed")
+	equal(boxed.size(), screen._standable(screen.threatened_cells()).size(), "every one of them")
+	await key(KEY_T)
+	check(not screen.board.marks.has("danger"), "and hidden again")
+	var hero := screen.battle.units[0]
+	var enemies := screen.battle.living(Unit.Team.ENEMY)
+	for foe in enemies.slice(1):
+		foe.hp = 0
+	enemies[0].cell = hero.cell + Vector2i.RIGHT
+	enemies[0].hp = 1
+	await mouse(hero.cell)
+	await mouse(enemies[0].cell)
+	await press("Continue")
+	await press("Watch replay")
+	var replay: ReplayScreen = main.screen
+	await press("x4")
+	equal(replay.speed, 4.0, "four times as fast")
+	check(is_equal_approx(replay.play_timer.wait_time, ReplayScreen.PLAY_SECONDS / 4.0), "the timer follows")

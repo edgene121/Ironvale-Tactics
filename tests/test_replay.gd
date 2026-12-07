@@ -203,3 +203,27 @@ func test_the_flow_chart_scales_its_bars() -> void:
 	check(rising.end.y <= falling.position.y, "the heroes above the line, the foes below")
 	equal(chart.bar_rect(1, 0).size.y, 0.0, "nothing dealt, no bar")
 	chart.free()
+
+
+func test_the_turn_log_is_narrowed_by_side_and_words() -> void:
+	var TurnLogDialog := preload("res://scripts/ui/turn_log_dialog.gd")
+	var record := BattleLog.new()
+	record.add_line(1, PLAYER, "Aldric hits Raider for 5")
+	record.add_line(1, ENEMY, "Raider hits Aldric for 3")
+	record.add_line(2, ENEMY, "Shaman heals Raider")
+	var dialog := TurnLogDialog.new(record)
+	var shown := func() -> int:
+		return record.lines.filter(func(line: Variant) -> bool: return dialog.shows(line)).size()
+	equal(shown.call(), 3, "everything at first")
+	dialog.show_side(ENEMY)
+	equal(shown.call(), 2, "the enemy's moves")
+	dialog.search = "heals"
+	equal(shown.call(), 1, "and only the healing")
+	dialog.show_side(-1)
+	dialog.search = "ALDRIC"
+	equal(shown.call(), 2, "case does not matter")
+	dialog.search = "dragon"
+	dialog.show_side(-1)
+	var text := dialog.find_children("*", "Label", true, false).map(func(label: Label) -> String: return label.text)
+	check(text.has("Nothing matches."), "said when nothing is left")
+	dialog.free()

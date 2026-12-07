@@ -48,6 +48,8 @@ var deploying := false
 var _arrange_button: Button
 ## Orders given before the heroes' current turn began, which a rewind keeps.
 var turn_mark := 0
+## Boxes every cell a foe in sight could strike next turn.
+var show_threat := false
 
 
 func _init(game_session: Session, shown: Battle) -> void:
@@ -64,9 +66,10 @@ func _ready() -> void:
 	var keys := session.settings.keys
 	_end_turn_button = UiKit.button("End turn (%s)" % Settings.key_name(keys["end_turn"]), ask_end_turn)
 	_arrange_button = UiKit.button("Arrange company", toggle_deploying, "Swap heroes between the starting cells before the first order")
+	var threat := UiKit.button("Threat (%s)" % Settings.key_name(keys["threat"]), toggle_threat, "Box every cell a foe in sight could strike")
 	var foresight := UiKit.button("Foresight", foresee, "What the enemy would do if the turn ended now")
 	foresight.visible = can_foresee()
-	UiKit.add_all(bar, [_headline, _arrange_button, foresight, _end_turn_button, UiKit.button("Menu (%s)" % Settings.key_name(keys["back"]), open_menu)])
+	UiKit.add_all(bar, [_headline, _arrange_button, threat, foresight, _end_turn_button, UiKit.button("Menu (%s)" % Settings.key_name(keys["back"]), open_menu)])
 	_notes_bar = UiKit.row(10)
 	_note = UiKit.paragraph("", UiKit.ACCENT, UiKit.SMALL_SIZE)
 	UiKit.add_all(_notes_bar, [_note, UiKit.button("Got it", next_note), UiKit.button("No more notes", stop_notes)])
@@ -407,6 +410,20 @@ func open_menu() -> void:
 	open(dialog)
 
 
+func toggle_threat() -> void:
+	show_threat = not show_threat
+	_show_pointer()
+
+
+## Every cell a living foe the heroes can see could strike after moving.
+func threatened_cells() -> Array:
+	var cells := {}
+	for foe in battle.living(Unit.Team.ENEMY):
+		if battle.can_see(Unit.Team.PLAYER, foe) and not foe.is_prevented("act"):
+			cells.merge(ThreatMap.threatened_by(battle, foe))
+	return cells.keys()
+
+
 ## Whether the difficulty lets the heroes see the enemy's next turn.
 func can_foresee() -> bool:
 	var company := session.campaign
@@ -489,6 +506,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			rewind_turn()
 			return
+		"threat":
+			toggle_threat()
 		"foresight":
 			foresee()
 		"restart":
@@ -572,7 +591,9 @@ func _marks(hovered: Unit) -> Dictionary:
 	if deploying:
 		marks["move"] = battle.deployment
 		return marks
-	if hovered != null and hovered.team == Unit.Team.ENEMY and aiming == null:
+	if show_threat and aiming == null:
+		marks["danger"] = _standable(threatened_cells())
+	elif hovered != null and hovered.team == Unit.Team.ENEMY and aiming == null:
 		marks["danger"] = _standable(ThreatMap.threatened_by(battle, hovered).keys())
 	if selected == null:
 		return marks
