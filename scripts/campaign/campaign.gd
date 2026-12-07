@@ -176,6 +176,7 @@ static func build_battle(
 				wave.units.append(_enemy(spawn, levels))
 		if not wave.units.is_empty():
 			battle.waves.append(wave)
+	battle.place_objects(mission.objects, game_data.object_rules)
 	battle.events = MissionEvents.new(mission.events)
 	for event in mission.events:
 		var held: Array[Unit] = []
@@ -202,7 +203,7 @@ func finish(battle: Battle) -> Report:
 	report.items = mission.reward_items
 	for item: Defs.ItemDef in mission.reward_items:
 		inventory.add(item, mission.reward_items[item])
-	report.gold = _scaled(mission.reward_gold, mode.gold if mode != null else 100)
+	report.gold = _scaled(mission.reward_gold, mode.gold if mode != null else 100) + battle.found_gold
 	gold += report.gold
 	for recruit in mission.recruits:
 		var joined: Character = recruit.clone()
@@ -226,8 +227,8 @@ func finish_skirmish(battle: Battle, mission: MissionDef) -> Report:
 		_bury(battle, report)
 		return report
 	_settle(battle, report)
-	report.gold = mission.reward_gold
-	gold += mission.reward_gold
+	report.gold = mission.reward_gold + battle.found_gold
+	gold += report.gold
 	return report
 
 

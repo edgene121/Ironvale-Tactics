@@ -529,3 +529,20 @@ func test_a_battle_opens_with_scripted_words() -> void:
 	check(screen.modal == null, "closed after the last line")
 	await key(KEY_ENTER)
 	check(screen.battle.record.lines.size() >= 2, "the words are in the turn log")
+
+
+func test_a_hero_works_an_object_with_the_e_key() -> void:
+	var screen: BattleScreen = await start_battle()
+	var hero := screen.battle.units[0]
+	var chest := BattleScreen.Battle.MapObject.new()
+	chest.kind = "chest"
+	chest.gold = 30
+	chest.cell = hero.cell
+	screen.battle.objects.append(chest)
+	await mouse(hero.cell)
+	check(screen.selected == hero, "selected")
+	check(screen._commands().any(func(command: Variant) -> bool: return command.text == "E  Open the chest"), "the command is offered")
+	await key(KEY_E)
+	check(chest.opened, "E opens the chest underfoot")
+	equal(screen.battle.found_gold, 30, "its gold is found")
+	check(hero.has_acted, "at the cost of the action")

@@ -33,5 +33,11 @@
 		{"id": "rockfall", "when": {"type": "turn", "turn": 6}, "then": [{"type": "terrain", "cells": [[7, 4], [8, 4]], "to": "r", "announce": "The old rockfall gives way, opening a path through the middle of the pass"}]}
 	],
 	"objective": {"type": "reach", "cell": [14, 4], "turn_limit": 14},
-	"reward": {"gold": 360, "items": {"march_boots": 1, "fire_flask": 2}}
+	"reward": {"gold": 360, "items": {"march_boots": 1, "fire_flask": 2}},
+	"objects": [
+		{"type": "trap", "at": [6,3]},
+		{"type": "trap", "at": [9,4]},
+		{"type": "chest", "at": [4,1], "items": {"ether": 1}, "gold": 60},
+		{"type": "ballista", "at": [11,1]}
+	]
 }

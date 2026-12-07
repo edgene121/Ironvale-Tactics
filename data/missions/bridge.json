@@ -31,5 +31,9 @@
 	],
 	"objective": {"type": "survive", "turns": 6},
 	"sets": ["bridge_held"],
-	"reward": {"gold": 240, "items": {"potion": 2}}
+	"reward": {"gold": 240, "items": {"potion": 2}},
+	"objects": [
+		{"type": "ballista", "at": [5,5]},
+		{"type": "ballista", "at": [11,4]}
+	]
 }

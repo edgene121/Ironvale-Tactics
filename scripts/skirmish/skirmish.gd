@@ -30,6 +30,14 @@ const MARCH_PER_TURN := 4
 ## Offsets that keep the squad's random stream apart from the map's.
 const SQUAD_STREAM := 7919
 const DIFFICULTY_STREAM := 104729
+const OBJECT_STREAM := 15485863
+## Chance of each kind of object being placed, and how many traps at most.
+const CHEST_CHANCE := 0.75
+const BALLISTA_CHANCE := 0.5
+const LADDER_CHANCE := 0.6
+const MAX_TRAPS := 2
+## A chest holds this share of the battle's gold, and one consumable.
+const CHEST_GOLD_PERCENT := 40
 
 var data: GameData
 var seed_text: String
@@ -46,6 +54,8 @@ var errors: Array[String] = []
 
 var _map_rng := RandomNumberGenerator.new()
 var _squad_rng := RandomNumberGenerator.new()
+## Objects have a stream of their own, so maps from before them keep their foes.
+var _object_rng := RandomNumberGenerator.new()
 var _taken := {}
 
 
@@ -64,9 +74,10 @@ func _init(
 	_map_rng.seed = seed_value + 1
 	var difficulty_index := data.skirmish_rules.difficulties.find(difficulty)
 	_squad_rng.seed = seed_value * SQUAD_STREAM + difficulty_index * DIFFICULTY_STREAM + level()
+	_object_rng.seed = seed_value * OBJECT_STREAM
 	mission = MissionDef.new(
 		"", Reader.new(_describe(), "skirmish %s" % seed_text, errors), data.terrain, data.classes, data.items,
-		data.weather, data.commanders
+		data.weather, data.commanders, data.object_rules
 	)
 	for problem in errors:
 		push_error("Skirmish generator: " + problem)
@@ -114,6 +125,8 @@ func _describe() -> Dictionary:
 	if objective == "reach":
 		goal = _goal()
 		_taken[goal] = true
+	# Placed before the foes, so that the difficulty never moves them.
+	var objects := _objects() if data.object_rules != null else []
 	var enemies: Array = []
 	if objective == "defeat_leader":
 		enemies.append(_leader())
@@ -130,7 +143,88 @@ func _describe() -> Dictionary:
 	temperaments.sort()
 	if not temperaments.is_empty():
 		source["commander"] = temperaments[_map_rng.randi_range(0, temperaments.size() - 1)]
+	if not objects.is_empty():
+		source["objects"] = objects
 	return source
+
+
+## A few objects in the ground between the lines: a chest worth the detour,
+## traps the enemy has laid, a ballista on their side and a ladder over a
+## ruined wall. Nothing is put where a hero starts or on the goal, and foes are
+## placed around what is put down.
+func _objects() -> Array:
+	var result: Array = []
+	var used := _taken
+	@warning_ignore("integer_division")
+	var thirds := Vector2i(layout.size.x / 3, layout.size.x * 2 / 3)
+	var middle := _free_cells(thirds.x, thirds.y, used)
+	if not middle.is_empty() and _object_rng.randf() < CHEST_CHANCE:
+		var cell := _pick(middle, used)
+		var chest := {"type": "chest", "at": [cell.x, cell.y]}
+		@warning_ignore("integer_division")
+		chest["gold"] = maxi(difficulty.gold * CHEST_GOLD_PERCENT / 100, 10)
+		var supplies := _consumables()
+		if not supplies.is_empty():
+			chest["items"] = {supplies[_object_rng.randi_range(0, supplies.size() - 1)]: 1}
+		result.append(chest)
+	for i in _object_rng.randi_range(0, MAX_TRAPS):
+		var spots := _free_cells(thirds.x, thirds.y, used)
+		if spots.is_empty():
+			break
+		var cell := _pick(spots, used)
+		result.append({"type": "trap", "at": [cell.x, cell.y], "team": "enemy"})
+	if _object_rng.randf() < BALLISTA_CHANCE:
+		var posts := _free_cells(thirds.y + 1, layout.size.x - 2, used)
+		if not posts.is_empty():
+			var cell := _pick(posts, used)
+			result.append({"type": "ballista", "at": [cell.x, cell.y]})
+	if _object_rng.randf() < LADDER_CHANCE:
+		var walls := _climbable_walls()
+		if not walls.is_empty():
+			var cell := walls[_object_rng.randi_range(0, walls.size() - 1)]
+			result.append({"type": "ladder", "at": [cell.x, cell.y], "team": "player"})
+	return result
+
+
+## Reachable cells in columns `first` to `last` that hold nothing yet, and
+## that someone on foot can walk.
+func _free_cells(first: int, last: int, used: Dictionary) -> Array[Vector2i]:
+	var result: Array[Vector2i] = []
+	for cell in layout.reachable_columns(first, last):
+		var ground: Defs.TerrainDef = data.terrain[layout.rows[cell.y][cell.x]]
+		if not used.has(cell) and ground.cost_for("foot") > 0:
+			result.append(cell)
+	return result
+
+
+func _pick(cells: Array[Vector2i], used: Dictionary) -> Vector2i:
+	var cell := cells[_object_rng.randi_range(0, cells.size() - 1)]
+	used[cell] = true
+	return cell
+
+
+## Item ids of consumables, in a fixed order.
+func _consumables() -> Array[String]:
+	var result: Array[String] = []
+	for id: String in data.items:
+		if data.items[id].slot == "consumable":
+			result.append(id)
+	result.sort()
+	return result
+
+
+## Wall cells with reachable ground on both their left and right, where a
+## ladder gives the company a short cut.
+func _climbable_walls() -> Array[Vector2i]:
+	var wall := _symbol("wall")
+	var result: Array[Vector2i] = []
+	for y in layout.size.y:
+		for x in range(1, layout.size.x - 1):
+			if layout.rows[y][x] != wall:
+				continue
+			if layout.reachable.has(Vector2i(x - 1, y)) and layout.reachable.has(Vector2i(x + 1, y)):
+				result.append(Vector2i(x, y))
+	return result
 
 
 func _briefing() -> String:

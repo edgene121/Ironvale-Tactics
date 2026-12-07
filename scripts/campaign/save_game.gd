@@ -10,14 +10,16 @@ const Character := preload("res://scripts/character.gd")
 const Field := preload("res://scripts/field.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
 const Inventory := preload("res://scripts/inventory.gd")
+const MapObject := preload("res://scripts/map_object.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
 const Reader := preload("res://scripts/data/data_reader.gd")
 const Unit := preload("res://scripts/unit.gd")
 
 ## Saves from version 1 onward load; fields added since then are optional.
 ## Version 3 records whose turn a saved battle stopped in, and the scripted
-## events that have happened.
-const VERSION := 3
+## events that have happened. Version 4 adds the state of the map's objects,
+## the gold found in chests and what foes have carried off.
+const VERSION := 4
 const AUTOSAVE := "auto"
 const MANUAL_SLOTS: Array[String] = ["1", "2", "3"]
 const DEFAULT_DIRECTORY := "user://saves"
@@ -136,6 +138,8 @@ static func encode(campaign: Campaign, battle: Battle = null) -> Dictionary:
 			"units": units,
 			"bonds": _encode_bonds(battle.bonds),
 			"events": battle.events.fired,
+			"objects": battle.objects.map(func(object: MapObject) -> Dictionary: return object.state()),
+			"found_gold": battle.found_gold,
 		}
 		result["battle"].merge(_encode_field(battle))
 	return result
@@ -309,6 +313,9 @@ static func _encode_unit(unit: Unit, everyone: Array[Unit]) -> Dictionary:
 		result["mounted"] = unit.mounted
 	if unit.summoner != null:
 		result["summoner"] = everyone.find(unit.summoner)
+	if not unit.loot.is_empty() or unit.loot_gold > 0:
+		result["loot"] = _encode_inventory(Inventory.new(unit.loot))
+		result["loot_gold"] = unit.loot_gold
 	return result
 
 
@@ -386,6 +393,7 @@ func _decode_battle(reader: Reader, campaign: Campaign) -> Battle:
 	var goal: Variant = battle.events.current_objective()
 	if goal != null:
 		battle.objective = goal
+	_decode_objects(reader, battle)
 	var heroes: Array[String] = []
 	var summoners := {}
 	for entry: Reader in reader.children("units"):
@@ -451,12 +459,28 @@ func _decode_unit(reader: Reader, battle: Battle, summoners: Dictionary) -> Unit
 		entry.finish()
 	if reader.has("summoner"):
 		summoners[unit] = reader.integer("summoner")
+	unit.loot = MissionDef.read_stock(reader, "loot", data.items) if reader.has("loot") else {}
+	unit.loot_gold = _bounded(reader, "loot_gold", 0, 1_000_000) if reader.has("loot_gold") else 0
 	reader.finish()
 	if not battle.grid.is_passable(unit.cell, unit.move_type):
 		reader.error("%s stands where nobody can" % unit.name)
 	elif unit.is_alive() and battle.unit_at(unit.cell) != null:
 		reader.error("two units stand at %s" % unit.cell)
 	return unit if reader.error_count() == errors_before else null
+
+
+## Saves from before version 4 have no objects: those of the mission are
+## then as they started. The ground they changed is restored with the map.
+func _decode_objects(reader: Reader, battle: Battle) -> void:
+	battle.found_gold = _bounded(reader, "found_gold", 0, 1_000_000) if reader.has("found_gold") else 0
+	if not reader.has("objects"):
+		return
+	var entries := reader.children("objects")
+	if entries.size() != battle.objects.size():
+		reader.error("the saved objects are not the mission's")
+		return
+	for i in entries.size():
+		battle.objects[i].restore(entries[i], battle.objects[i].copy())
 
 
 static func _bounded(reader: Reader, key: String, low: int, high: int) -> int:

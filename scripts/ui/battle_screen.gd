@@ -138,6 +138,17 @@ func switch_mount() -> void:
 		_after_action()
 
 
+## Works an object beside or under the selected hero.
+func work_object(object: Battle.MapObject) -> void:
+	if phase == Phase.PLAYER and selected != null and battle.work(selected, object):
+		_after_action()
+
+
+## The objects the selected hero could work where it stands.
+func workable() -> Array[Battle.MapObject]:
+	return battle.workable(selected, selected.cell) if selected != null else [] as Array[Battle.MapObject]
+
+
 func undo_move() -> void:
 	if phase == Phase.PLAYER and selected != null and battle.undo_move(selected):
 		aiming = null
@@ -183,13 +194,15 @@ func end_turn() -> void:
 	refresh()
 
 
-## Skills of the selected hero followed by the consumables in store.
+## Skills of the selected hero, then the consumables in store, then what the
+## ground offers, such as a ballista's bolt.
 func options() -> Array[Defs.ActionDef]:
 	var result: Array[Defs.ActionDef] = []
 	if selected != null:
 		result.append_array(selected.skills())
 		for item in battle.inventory.items("consumable"):
 			result.append(item.use)
+		result.append_array(battle.object_actions(selected, selected.cell))
 	return result
 
 
@@ -352,6 +365,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			undo_move()
 		KEY_M:
 			switch_mount()
+		KEY_E:
+			if not workable().is_empty():
+				work_object(workable()[0])
 		KEY_A:
 			if selected != null:
 				choose(selected.attack_action())
@@ -442,6 +458,8 @@ func _commands() -> Array[BattlePanel.Command]:
 		var amount := "%d SP" % action.cost
 		if action.kind == "item":
 			amount = "x%d" % battle.inventory.count(battle.inventory.item_for(action))
+		elif action.kind == "ballista":
+			amount = "%d left" % battle.object_at(selected.cell).shots
 		var key := "%d  " % (i + 1) if i < 9 else ""
 		list.append(_action_command("%s%s (%s)" % [key, action.name, amount], action))
 	if selected.can_ride():
@@ -449,6 +467,14 @@ func _commands() -> Array[BattlePanel.Command]:
 		ride.enabled = battle.can_switch_mount(selected)
 		ride.tooltip = "Costs the action. %s" % Describe.modifiers(selected.character.class_def.mount.modifiers)
 		list.append(ride)
+	var objects := workable()
+	for i in objects.size():
+		var work := BattlePanel.Command.new(
+			("E  " if i == 0 else "") + objects[i].verb_for(Unit.Team.PLAYER), work_object.bind(objects[i])
+		)
+		work.enabled = battle.can_work(selected, objects[i])
+		work.tooltip = "Costs the action. " + Describe.map_object(objects[i], battle.grid.terrain_table())
+		list.append(work)
 	list.append(BattlePanel.Command.new("W  Wait", wait_selected))
 	var undo := BattlePanel.Command.new("U  Undo move", undo_move)
 	undo.enabled = battle.can_undo_move(selected)
@@ -521,7 +547,11 @@ func _terrain(cell: Vector2i) -> String:
 		facts.append("burning, %d damage to anyone starting a turn here" % Field.FIRE_DAMAGE)
 	elif terrain.flammable:
 		facts.append("burns")
-	return "%s: %s" % [terrain.name, ", ".join(facts)]
+	var text := "%s: %s" % [terrain.name, ", ".join(facts)]
+	var object := battle.object_at(cell)
+	if object != null and object.is_seen_by(Unit.Team.PLAYER):
+		text += "\n" + Describe.map_object(object, battle.grid.terrain_table())
+	return text
 
 
 ## The bond bonus a hero fights with where it stands, or "".

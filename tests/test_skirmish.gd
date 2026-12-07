@@ -170,3 +170,20 @@ func test_weather_comes_with_the_seed() -> void:
 	check(grassy > SEEDS / 3, "long grass is common")
 	var first := plan("storm", "easy").mission.weather
 	equal(plan("storm", "brutal").mission.weather, first, "the difficulty does not change the sky")
+
+
+func test_objects_come_with_the_seed() -> void:
+	var kinds := {}
+	for i in SEEDS:
+		var skirmish := plan(str(i))
+		for placed in skirmish.mission.objects:
+			kinds[placed.kind] = kinds.get(placed.kind, 0) + 1
+			check(not skirmish.mission.deployment.has(placed.cell), "seed %d keeps objects off the start" % i)
+			check(_cells(skirmish).all(func(cell: Vector2i) -> bool: return cell != placed.cell), "seed %d keeps them from under foes" % i)
+	for kind: String in ["chest", "trap", "ballista", "ladder"]:
+		check(kinds.get(kind, 0) > 0, "%ss turn up" % kind)
+	var first := plan("vault", "easy").mission.objects.map(func(placed: Variant) -> Vector2i: return placed.cell)
+	var again := plan("vault", "brutal").mission.objects.map(func(placed: Variant) -> Vector2i: return placed.cell)
+	equal(again, first, "the difficulty does not move them")
+	var battle := plan("vault").create_battle()
+	equal(battle.objects.size(), first.size(), "the battle sets them out")

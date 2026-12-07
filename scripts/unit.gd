@@ -53,6 +53,9 @@ var phases: Array[Phase] = []
 var summoner: RefCounted
 ## Riding the class's mount. Only a class with a mount can be mounted.
 var mounted := false
+## Item -> count carried off from a chest, dropped when the unit falls.
+var loot := {}
+var loot_gold := 0
 
 var name: String:
 	get:
@@ -140,6 +143,8 @@ func copy() -> RefCounted:
 	result.alerted = alerted
 	result.is_leader = is_leader
 	result.mounted = mounted
+	result.loot = loot.duplicate()
+	result.loot_gold = loot_gold
 	for phase in phases:
 		result.phases.append(Phase.new(phase.character.clone(), phase.announcement))
 	return result

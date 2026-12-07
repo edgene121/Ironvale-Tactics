@@ -1,0 +1,8 @@
+{
+	"ballista": {
+		"shots": 3,
+		"shot": {"name": "Ballista bolt", "description": "A bolt the size of a spear, loosed from the ballista. Lethal against flyers.", "target": "enemy", "range": [3, 7], "effects": [{"type": "damage", "school": "physical", "power": 120, "bonus": 6, "versus": {"flying": 160}}]}
+	},
+	"trap": {"damage": 7, "status": "rooted"},
+	"ladder": "L"
+}

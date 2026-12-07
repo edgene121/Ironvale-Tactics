@@ -78,13 +78,16 @@ static func apply(target: Battle, command: BattleLog.Command) -> bool:
 			return could
 		"mount":
 			return target.switch_mount(unit)
+		"work":
+			var object := target.object_at(command.cell)
+			return object != null and target.work(unit, object)
 		"use":
 			var action := action_for(target, unit, command.action_id)
 			return action != null and target.use(unit, action, command.cell)
 	return false
 
 
-## The attack, skill or consumable called `id` that `unit` could use.
+## The attack, skill, consumable or ballista shot called `id` that `unit` could use.
 static func action_for(target: Battle, unit: Unit, id: String) -> Defs.ActionDef:
 	if id == "attack":
 		return unit.attack_action()
@@ -94,4 +97,7 @@ static func action_for(target: Battle, unit: Unit, id: String) -> Defs.ActionDef
 	for item in target.inventory.items("consumable"):
 		if item.use != null and item.use.id == id:
 			return item.use
+	for action in target.object_actions(unit, unit.cell):
+		if action.id == id:
+			return action
 	return null

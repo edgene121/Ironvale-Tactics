@@ -93,6 +93,16 @@ func verb_for(side: int) -> String:
 	return VERBS[kind]
 
 
+## A chest's contents as a line of text: items (item -> count) and gold.
+static func contents(found: Dictionary, coins: int) -> String:
+	var parts: Array[String] = []
+	for item: RefCounted in found:
+		parts.append("%s x%d" % [item.name, found[item]] if found[item] > 1 else item.name)
+	if coins > 0:
+		parts.append("%d gold" % coins)
+	return ", ".join(parts)
+
+
 func copy() -> RefCounted:
 	var result: RefCounted = get_script().new()
 	for property in ["kind", "cell", "team", "symbol", "pulled", "gold", "opened", "sprung", "revealed", "shots", "wall", "toppled"]:

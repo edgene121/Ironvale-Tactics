@@ -25,6 +25,8 @@ const BOND_COLOR := Color(0.95, 0.65, 0.85, 0.9)
 const FIRE_COLOR := Color(1.0, 0.45, 0.1, 0.85)
 const FOG_COLOR := Color(0.06, 0.07, 0.1, 0.55)
 const FLOAT_SECONDS := 1.1
+## The ironwork of levers, traps and ballistae.
+const OBJECT_COLOR := Color("e3d9b8")
 
 signal cell_clicked(cell: Vector2i)
 ## `NOWHERE` when the mouse leaves the map.
@@ -126,6 +128,9 @@ func _draw() -> void:
 	for y in battle.grid.height:
 		for x in battle.grid.width:
 			_draw_terrain(Vector2i(x, y))
+	for object in battle.objects:
+		if show_everything or object.is_seen_by(Unit.Team.PLAYER):
+			_draw_object(object)
 	_draw_field()
 	for kind: String in MARK_COLORS:
 		for cell: Vector2i in marks.get(kind, []):
@@ -196,6 +201,11 @@ func _draw_terrain(cell: Vector2i) -> void:
 				draw_line(at.call(bar, 0.08), at.call(bar, 0.92), shade, 3.0)
 			for band: float in [0.3, 0.7]:
 				draw_line(at.call(0.08, band), at.call(0.92, band), light, 2.0)
+		"ladder":
+			for rail: float in [0.3, 0.7]:
+				draw_line(at.call(rail, 0.05), at.call(rail, 0.95), Color("b08a55"), 3.0)
+			for rung: float in [0.2, 0.4, 0.6, 0.8]:
+				draw_line(at.call(0.3, rung), at.call(0.7, rung), Color("b08a55"), 2.0)
 		"planks":
 			for seam: float in [0.2, 0.4, 0.6, 0.8]:
 				draw_line(at.call(seam, 0.0), at.call(seam, 1.0), shade, 1.5)
@@ -238,6 +248,37 @@ func _draw_unit(unit: Unit) -> void:
 		var corner := rect.position + Vector2(2 + (i % 3) * badge_width, 2 + floorf(i / 3.0) * 13)
 		draw_rect(Rect2(corner, Vector2(badge_width - 2, 12)), status.color)
 		draw_string(font, corner + Vector2(1, 10), status.badge, HORIZONTAL_ALIGNMENT_CENTER, badge_width - 4, 10)
+
+
+## Levers, chests, traps and ballistae drawn over the ground; spent ones are
+## greyed. Ladders are part of the ground.
+func _draw_object(object: Battle.MapObject) -> void:
+	var rect := cell_rect(object.cell).grow(-1)
+	var at := func(x: float, y: float) -> Vector2: return rect.position + rect.size * Vector2(x, y)
+	var ink := OBJECT_COLOR.darkened(0.5) if object.is_spent() else OBJECT_COLOR
+	match object.kind:
+		"lever":
+			draw_rect(Rect2(at.call(0.3, 0.7), rect.size * Vector2(0.4, 0.14)), ink.darkened(0.3))
+			var tip: Vector2 = at.call(0.7, 0.25) if object.pulled else at.call(0.3, 0.25)
+			draw_line(at.call(0.5, 0.72), tip, ink, 3.0)
+			draw_circle(tip, rect.size.x * 0.07, Color("c4453c"))
+		"chest":
+			var body := Rect2(at.call(0.22, 0.42), rect.size * Vector2(0.56, 0.36))
+			draw_rect(body, Color("7a4f25") if not object.opened else Color("4a3a2a"))
+			draw_rect(body, ink, false, 2.0)
+			if not object.opened:
+				draw_rect(Rect2(at.call(0.45, 0.5), rect.size * Vector2(0.1, 0.12)), ink)
+		"trap":
+			var teeth := PackedVector2Array()
+			for i in 7:
+				teeth.append(at.call(0.15 + i * 0.7 / 6.0, 0.62 if i % 2 == 0 else 0.4))
+			draw_polyline(teeth, Color("d0d0d0") if not object.sprung else Color("6a6a6a"), 2.0)
+			draw_arc(rect.get_center() + Vector2(0, rect.size.y * 0.1), rect.size.x * 0.32, 0.0, TAU, 16, ink, 1.5)
+		"ballista":
+			draw_line(at.call(0.15, 0.3), at.call(0.85, 0.3), ink, 3.0)
+			draw_line(at.call(0.5, 0.2), at.call(0.5, 0.85), ink.darkened(0.2), 4.0)
+			draw_polyline(PackedVector2Array([at.call(0.15, 0.3), at.call(0.5, 0.6), at.call(0.85, 0.3)]), ink, 1.5)
+			_text(object.cell, str(object.shots), 0.95, 11, ink)
 
 
 ## Centred, outlined text at a fraction of the way down a cell.

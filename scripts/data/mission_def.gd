@@ -4,6 +4,8 @@ extends RefCounted
 const Character := preload("res://scripts/character.gd")
 const Defs := preload("res://scripts/data/defs.gd")
 const EventDef := preload("res://scripts/data/event_def.gd")
+const MapObject := preload("res://scripts/map_object.gd")
+const ObjectRules := preload("res://scripts/data/object_rules.gd")
 const Objective := preload("res://scripts/objective.gd")
 const Reader := preload("res://scripts/data/data_reader.gd")
 const Unit := preload("res://scripts/unit.gd")
@@ -56,11 +58,13 @@ var weather: Defs.WeatherDef
 var commander: Defs.CommanderDef
 ## Scripted moments: talk, reinforcements, new goals, gates that open.
 var events: Array[EventDef] = []
+## Levers, chests, traps, ballistae and ladders, as each battle starts them.
+var objects: Array[MapObject] = []
 
 
 func _init(
 	mission_id: String, reader: Reader, terrain: Dictionary, classes: Dictionary, items: Dictionary,
-	weather_table: Dictionary = {}, commander_table: Dictionary = {}
+	weather_table: Dictionary = {}, commander_table: Dictionary = {}, object_rules: ObjectRules = null
 ) -> void:
 	var errors_before := reader.error_count()
 	id = mission_id
@@ -93,11 +97,18 @@ func _init(
 	commander = commander_table.get(reader.choice("commander", commander_table.keys(), ""))
 	for entry: Reader in reader.children("events", []):
 		events.append(EventDef.new(entry, _read_spawn.bind(classes, items)))
+	for entry: Reader in reader.children("objects", []):
+		if object_rules == null:
+			entry.error("objects need the rules in data/objects.json")
+		var placed := MapObject.new()
+		placed.read(entry, items, terrain, object_rules)
+		objects.append(placed)
 	reader.finish()
 	_name_enemies()
 	if reader.error_count() == errors_before:
 		_validate_positions(reader, terrain)
 		_validate_events(reader, terrain)
+		_validate_objects(reader, terrain, object_rules)
 
 
 ## Reads who a character is. A name is required unless `default_name` is given.
@@ -223,6 +234,32 @@ func _check_objective(reader: Reader, terrain: Dictionary, goal: Objective) -> v
 		func(spawn: Spawn) -> bool: return spawn.is_leader
 	):
 		reader.error("the objective needs an enemy marked as leader")
+
+
+## One object to a cell, each on ground that suits it: ladders against walls
+## that cannot be broken, everything else on ground a hero can walk.
+func _validate_objects(reader: Reader, terrain: Dictionary, rules: ObjectRules) -> void:
+	var bounds := Rect2i(Vector2i.ZERO, Vector2i(rows[0].length(), rows.size()))
+	var used := {}
+	for placed in objects:
+		var where := "the %s at %s" % [placed.kind, placed.cell]
+		if not bounds.has_point(placed.cell):
+			reader.error("%s is outside the map" % where)
+			continue
+		if used.has(placed.cell):
+			reader.error("%s shares its cell with another object" % where)
+		used[placed.cell] = true
+		var ground: Defs.TerrainDef = terrain[rows[placed.cell.y][placed.cell.x]]
+		if placed.kind == "ladder":
+			if not ground.costs.is_empty() or ground.durability > 0:
+				reader.error("%s must stand against a wall that cannot be broken" % where)
+		elif ground.cost_for("foot") == 0:
+			reader.error("%s must be on ground a hero can walk" % where)
+		for cell in placed.cells:
+			if not bounds.has_point(cell):
+				reader.error("%s changes %s, outside the map" % [where, cell])
+		if placed.kind == "trap" and deployment.has(placed.cell):
+			reader.error("%s is under a hero's starting place" % where)
 
 
 ## Events must name things that exist: cells on the map, terrain, foes, and

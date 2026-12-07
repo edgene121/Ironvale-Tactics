@@ -11,6 +11,8 @@ const Experience := preload("res://scripts/experience.gd")
 const Field := preload("res://scripts/field.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
 const Inventory := preload("res://scripts/inventory.gd")
+const MapObject := preload("res://scripts/map_object.gd")
+const ObjectRules := preload("res://scripts/data/object_rules.gd")
 const MissionEvents := preload("res://scripts/mission_events.gd")
 const Objective := preload("res://scripts/objective.gd")
 const Unit := preload("res://scripts/unit.gd")
@@ -52,6 +54,12 @@ var bonds := Bonds.new(null)
 var waves: Array[Wave] = []
 ## The mission's scripted events and which have happened.
 var events := MissionEvents.new()
+## Levers, chests, traps, ballistae and ladders on the map.
+var objects: Array[MapObject] = []
+## How objects behave; null when the game has no rules for them.
+var object_rules: ObjectRules
+## Gold the company has found in chests, paid out with a victory.
+var found_gold := 0
 var active_team: Unit.Team = Unit.Team.PLAYER
 var turn := 1
 ## Orders, words and tallies, for the replay and the report.
@@ -151,12 +159,17 @@ func move(unit: Unit, target: Vector2i) -> bool:
 	unit.move_origin = unit.cell
 	unit.cell = target
 	unit.has_moved = true
+	_spot_traps()
+	_spring_trap(unit)
 	return true
 
 
 ## A unit may take its move back until it acts, unless the old cell was taken.
 func can_undo_move(unit: Unit) -> bool:
-	return _can_command(unit) and unit.has_moved and unit_at(unit.move_origin) in [null, unit]
+	return (
+		_can_command(unit) and unit.has_moved and unit.move_origin != unit.cell
+		and unit_at(unit.move_origin) in [null, unit]
+	)
 
 
 func undo_move(unit: Unit) -> bool:
@@ -177,6 +190,8 @@ func why_unusable(actor: Unit, action: Defs.ActionDef) -> String:
 		return "Silenced"
 	if actor.sp < action.cost:
 		return "Not enough SP"
+	if action.kind == "ballista" and not object_actions(actor, actor.cell).has(action):
+		return "No loaded ballista here"
 	if action.kind == "item" and (actor.team != Unit.Team.PLAYER or inventory.item_for(action) == null):
 		return "None left"
 	var summon := action.summon_effect()
@@ -201,6 +216,8 @@ func use(actor: Unit, action: Defs.ActionDef, target: Vector2i) -> bool:
 	var outcomes := Actions.forecast(self, actor, action, actor.cell, target)
 	actor.sp -= action.cost
 	actor.has_acted = true
+	if action.kind == "ballista":
+		object_at(actor.cell).shots -= 1
 	if action.kind == "item":
 		inventory.remove(inventory.item_for(action))
 	if action.kind != "attack":
@@ -332,6 +349,7 @@ func end_turn() -> void:
 		_admit_reinforcements()
 	for unit in living(active_team):
 		_begin_turn(unit)
+	_spot_traps()
 	check_events()
 
 
@@ -555,6 +573,9 @@ func _settle_falls() -> void:
 		if unit.is_alive() and unit.summoner != null and not unit.summoner.is_alive():
 			unit.take_damage(unit.hp)
 			message.emit("%s crumbles to dust" % unit.name)
+	for unit in units:
+		if not unit.is_alive() and (not unit.loot.is_empty() or unit.loot_gold > 0):
+			_recover_loot(unit)
 
 
 ## An attack aimed at an empty structure wears it down, and may break it.
@@ -595,6 +616,10 @@ func snapshot() -> RefCounted:
 	copy.active_team = active_team
 	copy.turn = turn
 	copy.events = events.copy()
+	copy.object_rules = object_rules
+	copy.found_gold = found_gold
+	for object in objects:
+		copy.objects.append(object.copy())
 	for unit in units:
 		copy.units.append(unit.copy())
 	for i in units.size():
@@ -654,3 +679,172 @@ func _tally_harm(unit: Unit, amount: int) -> void:
 	harmed.damage_taken += mini(amount, unit.hp)
 	if amount >= unit.hp:
 		harmed.falls += 1
+
+
+## --- Map objects ---------------------------------------------------------------
+
+
+## Sets out copies of a mission's objects. Levers remember the ground they
+## change, and ladders turn the wall they lean on into ground that can be climbed.
+func place_objects(templates: Array[MapObject], rules: ObjectRules) -> void:
+	object_rules = rules
+	for template in templates:
+		var placed: MapObject = template.copy()
+		if placed.kind == "lever":
+			placed.original.clear()
+			for cell in placed.cells:
+				placed.original.append(grid.terrain_at(cell).symbol)
+		if placed.kind == "ladder" and rules != null:
+			placed.wall = grid.terrain_at(placed.cell).symbol
+			grid.set_terrain(placed.cell, rules.ladder_terrain)
+		objects.append(placed)
+
+
+## The object on `cell`, spent or not, or null.
+func object_at(cell: Vector2i) -> MapObject:
+	for object in objects:
+		if object.cell == cell:
+			return object
+	return null
+
+
+## Objects `unit` could work if it stood on `origin`: levers and chests beside
+## or under it, and the other side's ladders beside it with nobody on them.
+func workable(unit: Unit, origin: Vector2i) -> Array[MapObject]:
+	var result: Array[MapObject] = []
+	for object in objects:
+		if object.verb_for(unit.team) == "" or not object.is_seen_by(unit.team):
+			continue
+		var gap := Grid.distance(object.cell, origin)
+		if object.kind == "ladder":
+			var standing := unit_at(object.cell)
+			if gap != 1 or (standing != null and standing != unit):
+				continue
+		elif gap > 1:
+			continue
+		result.append(object)
+	return result
+
+
+func can_work(unit: Unit, object: MapObject) -> bool:
+	return _can_command(unit) and not unit.is_prevented("act") and workable(unit, unit.cell).has(object)
+
+
+## Works `object`, which costs the unit its action.
+func work(unit: Unit, object: MapObject) -> bool:
+	if not can_work(unit, object):
+		return false
+	_order(BattleLog.Command.new("work", units.find(unit), object.cell))
+	unit.has_acted = true
+	unit_tally(unit).actions += 1
+	match object.kind:
+		"lever":
+			_pull(unit, object)
+		"chest":
+			_open_chest(unit, object)
+		"ladder":
+			object.toppled = true
+			grid.set_terrain(object.cell, object.wall)
+			unit_affected.emit(object.cell, "status", "Toppled")
+			message.emit("%s pushes the ladder off the wall" % unit.name)
+	check_events()
+	return true
+
+
+## Actions the ground offers a unit on `origin`: the shot of a loaded
+## ballista, for anyone on foot.
+func object_actions(unit: Unit, origin: Vector2i) -> Array[Defs.ActionDef]:
+	var result: Array[Defs.ActionDef] = []
+	var object := object_at(origin)
+	if object_rules != null and object != null and object.kind == "ballista" and object.shots > 0 and not unit.mounted:
+		result.append(object_rules.ballista)
+	return result
+
+
+## Whether `unit` knows of a trap on `cell` that would spring on it.
+func known_trap(unit: Unit, cell: Vector2i) -> bool:
+	var object := object_at(cell)
+	return (
+		object != null and object.kind == "trap" and not object.sprung and object.team != unit.team
+		and object.is_seen_by(unit.team) and not unit.is_flying()
+	)
+
+
+## A lever changes its cells, or changes them back. Cells that have since
+## become something else, such as a gate broken down, are left alone.
+func _pull(unit: Unit, lever: MapObject) -> void:
+	for i in lever.cells.size():
+		var cell: Array[Vector2i] = [lever.cells[i]]
+		var now := grid.terrain_at(cell[0]).symbol
+		if lever.pulled and now == lever.symbol:
+			_reshape(cell, lever.original[i])
+		elif not lever.pulled and now == lever.original[i]:
+			_reshape(cell, lever.symbol)
+	lever.pulled = not lever.pulled
+	message.emit("%s pulls the lever" % unit.name)
+
+
+## Heroes take what a chest holds; the enemy carries it off, and drops it
+## when it falls.
+func _open_chest(unit: Unit, chest: MapObject) -> void:
+	chest.opened = true
+	var found := chest.items.duplicate()
+	if unit.team == Unit.Team.PLAYER:
+		for item: Defs.ItemDef in found:
+			inventory.add(item, found[item])
+		found_gold += chest.gold
+		message.emit("%s opens the chest: %s" % [unit.name, MapObject.contents(found, chest.gold)])
+	else:
+		for item: Defs.ItemDef in found:
+			unit.loot[item] = unit.loot.get(item, 0) + found[item]
+		unit.loot_gold += chest.gold
+		message.emit("%s plunders the chest" % unit.name)
+	unit_affected.emit(chest.cell, "status", "Opened")
+
+
+func _recover_loot(unit: Unit) -> void:
+	if unit.team != Unit.Team.PLAYER:
+		for item: Defs.ItemDef in unit.loot:
+			inventory.add(item, unit.loot[item])
+		found_gold += unit.loot_gold
+		message.emit("%s drops the stolen goods: %s" % [unit.name, MapObject.contents(unit.loot, unit.loot_gold)])
+	unit.loot = {}
+	unit.loot_gold = 0
+
+
+
+## Hidden traps are found by any opposing unit that stands beside them.
+func _spot_traps() -> void:
+	for object in objects:
+		if object.kind != "trap" or object.sprung or object.revealed:
+			continue
+		for unit in units:
+			if unit.is_alive() and unit.team != object.team and Grid.distance(unit.cell, object.cell) <= 1:
+				object.revealed = true
+				if unit.team == Unit.Team.PLAYER:
+					message.emit("%s spots a trap" % unit.name)
+				break
+
+
+## A unit of the other side that ends a move on a trap sets it off. The move
+## cannot be taken back afterwards.
+func _spring_trap(unit: Unit) -> void:
+	var trap := object_at(unit.cell)
+	if trap == null or trap.kind != "trap" or trap.sprung or trap.team == unit.team or unit.is_flying():
+		return
+	trap.sprung = true
+	trap.revealed = true
+	unit.move_origin = unit.cell
+	var harm := object_rules.trap_damage if object_rules != null else 1
+	_tally_harm(unit, harm)
+	unit.take_damage(harm)
+	unit_affected.emit(unit.cell, "damage", "-%d" % harm)
+	message.emit("%s springs a trap" % unit.name)
+	var status := object_rules.trap_status if object_rules != null else null
+	if unit.is_alive() and status != null:
+		unit.add_condition(status, status.duration, unit.team == active_team)
+		unit_affected.emit(unit.cell, "status", status.name)
+	if not unit.is_alive():
+		message.emit("%s falls" % unit.name)
+		_settle_falls()
+	check_events()

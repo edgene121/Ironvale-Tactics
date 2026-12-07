@@ -8,6 +8,7 @@ const Reader := preload("res://scripts/data/data_reader.gd")
 const RouteDef := preload("res://scripts/data/route_def.gd")
 const BondRules := preload("res://scripts/data/bond_rules.gd")
 const CampRules := preload("res://scripts/data/camp_rules.gd")
+const ObjectRules := preload("res://scripts/data/object_rules.gd")
 const SkirmishRules := preload("res://scripts/data/skirmish_rules.gd")
 
 const DIRECTORY := "res://data"
@@ -15,13 +16,14 @@ const DIRECTORY := "res://data"
 const DEFAULT_DIFFICULTY := "normal"
 const TABLES: Array[String] = [
 	"terrain", "weather", "statuses", "skills", "items", "classes", "bonds", "skirmish", "camp",
-	"difficulty", "commanders",
+	"difficulty", "commanders", "objects",
 ]
 
 ## Null when the tables given had none, as in tests that do not need them.
 var bond_rules: BondRules
 var skirmish_rules: SkirmishRules
 var camp_rules: CampRules
+var object_rules: ObjectRules
 var terrain := {}
 ## Weather id -> WeatherDef.
 var weather := {}
@@ -84,7 +86,9 @@ func load_tables(tables: Dictionary) -> bool:
 		)
 	if tables.has("camp"):
 		camp_rules = CampRules.new(Reader.new(tables["camp"], "camp", errors), items, classes)
-	_parse(tables, "missions", missions, MissionDef.new.bind(terrain, classes, items, weather, commanders))
+	if tables.has("objects"):
+		object_rules = ObjectRules.new(Reader.new(tables["objects"], "objects", errors), statuses, terrain)
+	_parse(tables, "missions", missions, MissionDef.new.bind(terrain, classes, items, weather, commanders, object_rules))
 	if tables.has("campaign"):
 		_read_campaign(Reader.new(tables["campaign"], "campaign", errors))
 	return errors.is_empty()

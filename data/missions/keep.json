@@ -37,5 +37,11 @@
 		{"id": "sally", "when": {"type": "turn", "turn": 3, "team": "enemy"}, "then": [{"type": "say", "lines": [["Gorrak", "Open the gates! Out, and finish them!"]]}, {"type": "terrain", "cells": [[7, 3], [7, 7]], "to": ".", "announce": "The keep gates swing open"}, {"type": "orders", "units": ["Brute A", "Brute B"], "behavior": "aggressive"}]}
 	],
 	"objective": {"type": "defeat_leader"},
-	"reward": {"gold": 600}
+	"reward": {"gold": 600},
+	"objects": [
+		{"type": "ladder", "at": [7,5], "team": "player"},
+		{"type": "lever", "at": [9,5], "cells": [[7,3],[7,7]], "to": "."},
+		{"type": "ballista", "at": [12,2], "shots": 2},
+		{"type": "chest", "at": [12,8], "items": {"great_potion": 1}, "gold": 150}
+	]
 }

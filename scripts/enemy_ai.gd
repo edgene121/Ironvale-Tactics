@@ -23,6 +23,13 @@ const COVER_WEIGHT := 0.8
 const SUPPORT_WEIGHT := 1.5
 ## How strongly a unit shuns ground that is on fire, per point of fire damage.
 const FIRE_AVERSION := 2.0
+## How strongly a unit shuns a trap it knows of, per point of its damage.
+const TRAP_AVERSION := 1.5
+## Worth of opening a chest, plus a point per item and per this much gold.
+const CHEST_VALUE := 4.0
+const CHEST_GOLD_PER_POINT := 25
+## Worth of pushing a siege ladder off the wall while the climbers are below.
+const LADDER_VALUE := 8.0
 
 
 class Plan:
@@ -34,6 +41,8 @@ class Plan:
 	var score: float
 	## The plan is to get down from the mount, or back up.
 	var switch_mount := false
+	## The object the unit works where it ends up, or null.
+	var work: RefCounted
 
 	func _init(who: Unit, to: Vector2i, value := 0.0, what: Defs.ActionDef = null, at := Vector2i.ZERO) -> void:
 		unit = who
@@ -86,6 +95,8 @@ static func execute(battle: Battle, plan: Plan) -> void:
 		battle.move(plan.unit, plan.destination)
 	if plan.action != null:
 		battle.use(plan.unit, plan.action, plan.target)
+	if plan.work != null:
+		battle.work(plan.unit, plan.work)
 	if plan.switch_mount:
 		battle.switch_mount(plan.unit)
 	if not plan.unit.has_acted:
@@ -167,12 +178,43 @@ static func _best_action(battle: Battle, unit: Unit, threat: ThreatMap) -> Plan:
 	var best: Plan = null
 	for cell in _candidate_cells(battle, unit):
 		var footing := _position_score(battle, unit, cell, threat)
-		for action in actions:
+		var here := actions.duplicate()
+		if not unit.is_prevented("act"):
+			here.append_array(battle.object_actions(unit, cell).filter(
+				func(shot: Defs.ActionDef) -> bool: return unit.sp >= shot.cost
+			))
+		for action: Defs.ActionDef in here:
 			for target in Actions.target_cells(battle, unit, action, cell):
 				var value := ActionScorer.score(battle, unit, action, cell, target, threat)
 				if value > 0.0 and (best == null or value + footing > best.score):
 					best = Plan.new(unit, cell, value + footing, action, target)
+		if unit.is_prevented("act"):
+			continue
+		for object in battle.workable(unit, cell):
+			var worth := work_value(battle, unit, object)
+			if worth > 0.0 and (best == null or worth + footing > best.score):
+				best = Plan.new(unit, cell, worth + footing)
+				best.work = object
 	return best
+
+
+## What working `object` is worth to `unit`, in rough hit points. Chests are
+## worth their contents and ladders the climbers they leave stranded. Levers
+## are only pulled to open a way (see _lever_plan).
+static func work_value(battle: Battle, unit: Unit, object: Battle.MapObject) -> float:
+	match object.kind:
+		"chest":
+			var count := 0
+			for item: Defs.ItemDef in object.items:
+				count += object.items[item]
+			@warning_ignore("integer_division")
+			return CHEST_VALUE + count + object.gold / CHEST_GOLD_PER_POINT
+		"ladder":
+			var climbers := battle.living(object.team as Unit.Team).filter(func(other: Unit) -> bool:
+				return Grid.distance(other.cell, object.cell) <= battle.movement_of(other) + 1
+			)
+			return LADDER_VALUE + climbers.size() * 2.0
+	return 0.0
 
 
 ## How comfortable a cell is to end the turn on.
@@ -184,6 +226,8 @@ static func _position_score(battle: Battle, unit: Unit, cell: Vector2i, threat: 
 	score += battle.support_rank(unit, cell) * SUPPORT_WEIGHT
 	if battle.field.is_burning(cell):
 		score -= Field.FIRE_DAMAGE * FIRE_AVERSION
+	if cell != unit.cell and battle.known_trap(unit, cell) and battle.object_rules != null:
+		score -= battle.object_rules.trap_damage * TRAP_AVERSION
 	var danger := threat.expected_damage(unit, cell)
 	# The wounded think harder about where they stand.
 	var caution := unit.character.class_def.caution / 100.0 * (2.0 - float(unit.hp) / unit.max_hp)
@@ -205,6 +249,7 @@ static func _reposition(battle: Battle, unit: Unit, threat: ThreatMap) -> Plan:
 	if goals.is_empty():
 		# Nobody in sight: march on the sounds of battle.
 		goals = _firing_positions(battle, unit, false)
+	goals.merge(_ballista_posts(battle, unit))
 	var remount := _mount_plan(battle, unit, goals)
 	if remount != null:
 		return remount
@@ -213,6 +258,9 @@ static func _reposition(battle: Battle, unit: Unit, threat: ThreatMap) -> Plan:
 		# The way is sealed by opponents, so head for the blockade.
 		field = battle.grid.distance_field(goals, unit.move_type)
 	if not field.has(unit.cell):
+		var lever := _lever_plan(battle, unit, goals)
+		if lever != null:
+			return lever
 		var breach := _breach(battle, unit, goals)
 		if breach != null:
 			return breach
@@ -279,6 +327,67 @@ static func _patients(battle: Battle, unit: Unit) -> Dictionary:
 			for cell in battle.grid.cells_within(ally.cell, action.min_range, action.max_range):
 				goals[cell] = float(ally.hp) / ally.max_hp
 	return goals
+
+
+## Free, loaded ballistae with an opponent in reach of their shot, for a unit
+## that could crew one. Such a post is as tempting as the frailest target.
+static func _ballista_posts(battle: Battle, unit: Unit) -> Dictionary:
+	var posts := {}
+	for object in battle.objects:
+		if object.kind != "ballista" or battle.object_actions(unit, object.cell).is_empty():
+			continue
+		var crew := battle.unit_at(object.cell)
+		if crew != null and crew != unit:
+			continue
+		var shot := battle.object_rules.ballista
+		var in_reach := battle.units.any(func(other: Unit) -> bool:
+			var gap := Grid.distance(other.cell, object.cell)
+			return (
+				other.is_alive() and other.team != unit.team and battle.can_see(unit.team, other)
+				and gap >= shot.min_range and gap <= shot.max_range
+			)
+		)
+		if in_reach:
+			posts[object.cell] = 0.0
+	return posts
+
+
+## Walled off: a lever within reach whose pull would open a way to the goals,
+## or a walk towards one. Null when no lever helps.
+static func _lever_plan(battle: Battle, unit: Unit, goals: Dictionary) -> Plan:
+	if unit.is_prevented("act"):
+		return null
+	var levers := battle.objects.filter(func(object: Battle.MapObject) -> bool:
+		return object.kind == "lever" and _opens_way(battle, unit, object, goals)
+	)
+	if levers.is_empty():
+		return null
+	for cell in _candidate_cells(battle, unit):
+		for object in battle.workable(unit, cell):
+			if levers.has(object):
+				var plan := Plan.new(unit, cell)
+				plan.work = object
+				return plan
+	var posts := {}
+	for lever: Battle.MapObject in levers:
+		for cell in battle.grid.cells_within(lever.cell, 0, 1):
+			posts[cell] = 0.0
+	var field := battle.grid.distance_field(posts, unit.move_type, battle.blocked_for(unit))
+	var best: Plan = null
+	for cell in _candidate_cells(battle, unit):
+		if field.has(cell) and (best == null or -field[cell] > best.score):
+			best = Plan.new(unit, cell, -field[cell])
+	return best
+
+
+## Whether pulling `lever` would let `unit` walk to one of `goals`.
+static func _opens_way(battle: Battle, unit: Unit, lever: Battle.MapObject, goals: Dictionary) -> bool:
+	if lever.verb_for(unit.team) == "":
+		return false
+	var after := battle.grid.copy()
+	for i in lever.cells.size():
+		after.set_terrain(lever.cells[i], lever.original[i] if lever.pulled else lever.symbol)
+	return after.distance_field(goals, unit.move_type).has(unit.cell)
 
 
 ## Walled off from every goal: strike the structure nearest them that the unit

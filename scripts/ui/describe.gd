@@ -8,6 +8,7 @@ const CampRules := preload("res://scripts/data/camp_rules.gd")
 const Character := preload("res://scripts/character.gd")
 const Defs := preload("res://scripts/data/defs.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
+const MapObject := preload("res://scripts/map_object.gd")
 const MissionDef := preload("res://scripts/data/mission_def.gd")
 const SaveGame := preload("res://scripts/campaign/save_game.gd")
 const Unit := preload("res://scripts/unit.gd")
@@ -233,6 +234,32 @@ static func enemy_roster(mission: MissionDef, flags: Dictionary = {}) -> String:
 	for name: String in totals:
 		parts.append("%s x%d" % [name, totals[name]])
 	return ", ".join(parts)
+
+
+## What an object on the map is and does, as the side that sees it knows it.
+static func map_object(object: MapObject, terrain: Dictionary) -> String:
+	match object.kind:
+		"lever":
+			var ground: Defs.TerrainDef = terrain.get(object.symbol)
+			var into: String = ground.name.to_lower() if ground != null else object.symbol
+			var state := "pulled; pull again to change the ground back" if object.pulled else "turns %d cells into %s" % [object.cells.size(), into]
+			return "Lever: %s. Work it from beside it." % state
+		"chest":
+			if object.opened:
+				return "Chest: empty."
+			return "Chest: %s. Open it from beside it; a foe who does carries it off." % MapObject.contents(object.items, object.gold)
+		"trap":
+			return "Trap (sprung)." if object.sprung else "Trap: springs on the first foe of its maker to stop here."
+		"ballista":
+			if object.shots <= 0:
+				return "Ballista: out of bolts."
+			return "Ballista: %d bolts left. Anyone on foot standing here can loose one." % object.shots
+		"ladder":
+			if object.toppled:
+				return "Ladder (pushed down)."
+			return "Siege ladder: climbable. The other side can push it down from beside it."
+	return ""
+
 
 
 static func stock(counts: Dictionary) -> String:

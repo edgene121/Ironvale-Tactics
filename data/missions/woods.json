@@ -25,5 +25,10 @@
 	"weather": "fog",
 	"commander": "aggressive",
 	"objective": {"type": "rout"},
-	"reward": {"gold": 280, "items": {"storm_tome": 1, "steel_sword": 1, "great_potion": 2}}
+	"reward": {"gold": 280, "items": {"storm_tome": 1, "steel_sword": 1, "great_potion": 2}},
+	"objects": [
+		{"type": "chest", "at": [7,4], "items": {"fire_flask": 2}},
+		{"type": "trap", "at": [9,3]},
+		{"type": "trap", "at": [9,6]}
+	]
 }
