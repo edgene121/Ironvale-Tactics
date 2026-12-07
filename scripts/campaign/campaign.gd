@@ -250,6 +250,7 @@ static func build_battle(
 	battle.objective = mission.objective
 	battle.field.weather = mission.weather
 	battle.commander = mission.commander
+	battle.deployment = mission.deployment.duplicate()
 	for i in mini(party.size(), mission.deployment.size()):
 		battle.add_unit(Unit.new(party[i], Unit.Team.PLAYER, mission.deployment[i]))
 	for spawn in mission.enemies:

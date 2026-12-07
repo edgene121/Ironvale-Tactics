@@ -846,3 +846,22 @@ func test_field_notes_are_given_once_in_battle() -> void:
 	main.show_screen("battle", main.session.campaign.create_battle())
 	await settle()
 	check(main.screen.notes.is_empty(), "none once they are off")
+
+
+func test_the_company_is_arranged_before_the_first_order() -> void:
+	var screen: BattleScreen = await start_battle()
+	var first := screen.battle.units[0]
+	var second := screen.battle.units[1]
+	var where := second.cell
+	check(screen._arrange_button.visible, "offered at the start")
+	await press("Arrange company")
+	check(screen.deploying, "arranging")
+	await mouse(first.cell)
+	check(screen.selected == first, "a hero is picked up")
+	await mouse(where)
+	equal(first.cell, where, "and put down where the other stood")
+	await press("Done arranging")
+	check(not screen.deploying, "done")
+	await mouse(first.cell)
+	await key(KEY_W)
+	check(not screen._arrange_button.visible, "gone once an order is given")

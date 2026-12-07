@@ -46,6 +46,8 @@ var objective := Objective.new()
 ## Empty for battles that do not belong to a mission.
 var mission_id := ""
 var units: Array[Unit] = []
+## The cells the company may start on, for arranging it before the first order.
+var deployment: Array[Vector2i] = []
 ## The company's supplies, which heroes use consumables from.
 var inventory := Inventory.new()
 ## Support bonds between the heroes, which grow during the battle.
@@ -76,6 +78,31 @@ func add_unit(unit: Unit) -> void:
 	assert(grid.is_passable(unit.cell, unit.move_type), "Unit placed on impassable terrain")
 	assert(unit_at(unit.cell) == null, "Two units placed on one cell")
 	units.append(unit)
+
+
+## Whether the company may still be arranged on its starting cells: on the
+## heroes' first turn, before any order is given.
+func can_rearrange() -> bool:
+	return turn == 1 and active_team == Unit.Team.PLAYER and record.commands.is_empty() \
+		and deployment.size() > 1 and not is_over()
+
+
+## Puts the hero `unit` on the starting cell `cell`, swapping places with any
+## hero already there. Not an order: the battle starts from wherever they stand.
+func rearrange(unit: Unit, cell: Vector2i) -> bool:
+	if not can_rearrange() or unit.team != Unit.Team.PLAYER or not deployment.has(cell) or unit.cell == cell:
+		return false
+	var other := unit_at(cell)
+	if other != null and other.team != Unit.Team.PLAYER:
+		return false
+	if other != null and grid.move_cost(unit.cell, other.move_type) == 0:
+		return false
+	if grid.move_cost(cell, unit.move_type) == 0:
+		return false
+	if other != null:
+		other.cell = unit.cell
+	unit.cell = cell
+	return true
 
 
 func unit_at(cell: Vector2i) -> Unit:
@@ -638,6 +665,7 @@ func snapshot() -> RefCounted:
 	copy.objective = objective
 	copy.commander = commander
 	copy.mission_id = mission_id
+	copy.deployment = deployment.duplicate()
 	copy.inventory = inventory.clone()
 	copy.bonds = bonds.clone()
 	copy.active_team = active_team

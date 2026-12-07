@@ -42,6 +42,9 @@ var _end_turn_button: Button
 var notes: Array[String] = []
 var _notes_bar: HBoxContainer
 var _note: Label
+## Set while the company is being arranged on its starting cells.
+var deploying := false
+var _arrange_button: Button
 
 
 func _init(game_session: Session, shown: Battle) -> void:
@@ -57,7 +60,8 @@ func _ready() -> void:
 	_headline.clip_text = true
 	var keys := session.settings.keys
 	_end_turn_button = UiKit.button("End turn (%s)" % Settings.key_name(keys["end_turn"]), end_turn)
-	UiKit.add_all(bar, [_headline, _end_turn_button, UiKit.button("Menu (%s)" % Settings.key_name(keys["back"]), open_menu)])
+	_arrange_button = UiKit.button("Arrange company", toggle_deploying, "Swap heroes between the starting cells before the first order")
+	UiKit.add_all(bar, [_headline, _arrange_button, _end_turn_button, UiKit.button("Menu (%s)" % Settings.key_name(keys["back"]), open_menu)])
 	_notes_bar = UiKit.row(10)
 	_note = UiKit.paragraph("", UiKit.ACCENT, UiKit.SMALL_SIZE)
 	UiKit.add_all(_notes_bar, [_note, UiKit.button("Got it", next_note), UiKit.button("No more notes", stop_notes)])
@@ -87,6 +91,25 @@ func _ready() -> void:
 	panel.add_message("Objective: " + battle.objective.describe())
 	battle.check_events()
 	_resume_battle()
+
+
+## --- Arranging the company ---------------------------------------------------
+
+
+func toggle_deploying() -> void:
+	deploying = not deploying and battle.can_rearrange()
+	select(null)
+
+
+## While arranging: a hero is picked up, then put down on a starting cell.
+func _deploy_click(cell: Vector2i) -> void:
+	var occupant := battle.unit_at(cell)
+	if selected != null and battle.rearrange(selected, cell):
+		select(null)
+	elif occupant != null and occupant.team == Unit.Team.PLAYER:
+		select(occupant)
+	else:
+		select(null)
 
 
 ## --- Field notes -------------------------------------------------------------
@@ -120,6 +143,9 @@ func _show_note() -> void:
 
 func click(cell: Vector2i) -> void:
 	if phase != Phase.PLAYER or modal != null:
+		return
+	if deploying:
+		_deploy_click(cell)
 		return
 	if aiming != null:
 		if battle.use(selected, aiming, cell):
@@ -456,6 +482,9 @@ func refresh() -> void:
 	if battle.field.weather != null:
 		_headline.text += "  |  " + battle.field.weather.name
 	_end_turn_button.disabled = phase != Phase.PLAYER
+	deploying = deploying and battle.can_rearrange()
+	_arrange_button.visible = battle.can_rearrange()
+	_arrange_button.text = "Done arranging" if deploying else "Arrange company"
 	if phase == Phase.PLAYER:
 		board.focus = selected
 	panel.set_commands(_commands())
@@ -478,6 +507,9 @@ func _show_pointer() -> void:
 
 func _marks(hovered: Unit) -> Dictionary:
 	var marks := {}
+	if deploying:
+		marks["move"] = battle.deployment
+		return marks
 	if hovered != null and hovered.team == Unit.Team.ENEMY and aiming == null:
 		marks["danger"] = _standable(ThreatMap.threatened_by(battle, hovered).keys())
 	if selected == null:
