@@ -47,7 +47,7 @@ func describe() -> String:
 
 ## The winning team, or UNDECIDED.
 func winner(battle: Battle) -> int:
-	if battle.living(Unit.Team.PLAYER).is_empty():
+	if battle.living(Unit.Team.PLAYER).is_empty() or battle.withdrawn:
 		return Unit.Team.ENEMY
 	if _is_achieved(battle):
 		return Unit.Team.PLAYER

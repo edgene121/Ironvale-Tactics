@@ -44,3 +44,19 @@ func test_allies_can_be_passed_but_not_stood_on() -> void:
 	var cells := battle.destinations(battle.units[0])
 	check(cells.has(Vector2i(2, 0)), "moves past an ally")
 	check(not cells.has(Vector2i(1, 0)), "cannot stop on an ally")
+
+
+func test_withdrawing_loses_the_battle_on_the_heroes_turn() -> void:
+	var battle := Fixtures.duel(PackedStringArray(["....."]), Vector2i(4, 0))
+	battle.end_turn()
+	check(not battle.withdraw(), "not on the enemy's turn")
+	battle.end_turn()
+	check(battle.withdraw(), "on the heroes' turn")
+	equal(battle.winner(), Unit.Team.ENEMY, "the battle is lost")
+	equal(battle.units[0].hp, battle.units[0].max_hp, "nobody was hurt by it")
+	check(not battle.withdraw(), "and it cannot be done twice")
+	var Replay := preload("res://scripts/replay.gd")
+	var again := Replay.new(battle.record)
+	while again.step():
+		pass
+	check(again.battle.is_over() and again.battle.winner() == Unit.Team.ENEMY, "a replay ends the same way")

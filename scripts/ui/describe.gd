@@ -459,3 +459,25 @@ static func mission_sheet(mission: MissionDef) -> Array[String]:
 	if mission.reward_gold > 0:
 		lines.append("Reward: %d gold" % mission.reward_gold)
 	return lines
+
+
+## How each kind of foe goes about the battle.
+const BEHAVIOR_NAMES := {
+	"aggressive": "hunts the company", "guard": "waits until approached", "hold": "never leaves its post",
+}
+
+
+## A line on a foe for the list of foes in sight: who it is, its health and
+## conditions, how it behaves and how many heroes it could strike next turn.
+static func foe(unit: Unit, in_reach: int) -> String:
+	var parts: Array[String] = ["%d/%d HP" % [unit.hp, unit.max_hp]]
+	for condition in unit.conditions:
+		parts.append(condition.status.name.to_lower())
+	var manner: String = BEHAVIOR_NAMES.get(unit.behavior, unit.behavior)
+	if unit.behavior == "guard" and unit.alerted:
+		manner = "roused"
+	parts.append(manner)
+	if unit.is_leader:
+		parts.append("the leader")
+	parts.append("can reach %d hero%s" % [in_reach, "" if in_reach == 1 else "es"])
+	return "%s: %s" % [character_title(unit.character), ", ".join(parts)]

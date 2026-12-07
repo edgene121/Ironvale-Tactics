@@ -1017,3 +1017,20 @@ func test_every_threat_can_be_shown_and_replays_change_speed() -> void:
 	await press("x4")
 	equal(replay.speed, 4.0, "four times as fast")
 	check(is_equal_approx(replay.play_timer.wait_time, ReplayScreen.PLAY_SECONDS / 4.0), "the timer follows")
+
+
+func test_foes_are_listed_and_a_battle_can_be_given_up() -> void:
+	var screen: BattleScreen = await start_battle()
+	await press("Menu")
+	await press("Foes in sight")
+	var text := labels(screen.modal)
+	check(text.contains("HP") and text.contains("can reach"), "each foe in sight with its health and reach")
+	await press("Close")
+	await press("Menu")
+	await press("Withdraw")
+	check(labels(screen.modal).contains("The battle is lost"), "asks first")
+	await press("Withdraw")
+	equal(screen.phase, BattleScreen.Phase.DONE, "the battle is over")
+	equal(screen.battle.winner(), Unit.Team.ENEMY, "and lost")
+	await press("Continue")
+	check(buttons(main.screen).any(func(button: Button) -> bool: return button.text == "Try again"), "it can be fought again")

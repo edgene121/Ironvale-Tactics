@@ -48,6 +48,8 @@ var mission_id := ""
 var units: Array[Unit] = []
 ## The cells the company may start on, for arranging it before the first order.
 var deployment: Array[Vector2i] = []
+## Set when the heroes give the battle up, which loses it.
+var withdrawn := false
 ## The company's supplies, which heroes use consumables from.
 var inventory := Inventory.new()
 ## Support bonds between the heroes, which grow during the battle.
@@ -380,6 +382,17 @@ func end_turn() -> void:
 	_raise_banners()
 	_spot_traps()
 	check_events()
+
+
+## The heroes give the battle up on their turn: it is lost, as if they had
+## all fallen, but those standing are not hurt. An order, so replays end there.
+func withdraw() -> bool:
+	if is_over() or active_team != Unit.Team.PLAYER:
+		return false
+	_order(BattleLog.Command.new("withdraw"))
+	withdrawn = true
+	message.emit("The company withdraws from the field")
+	return true
 
 
 func is_over() -> bool:

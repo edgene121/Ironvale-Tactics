@@ -401,9 +401,11 @@ func open_menu() -> void:
 		save,
 		load,
 		UiKit.button("Turn log", func() -> void: open(TurnLogDialog.new(battle.record))),
+		UiKit.button("Foes in sight", show_foes),
 		UiKit.button("How to play", func() -> void: open(HelpDialog.new())),
 		rewind,
 		restart,
+		UiKit.button("Withdraw", ask_withdraw, "Give the battle up: it counts as lost"),
 		UiKit.button("Main menu", _ask_quit),
 	])
 	dialog.add_button("Resume", dialog.close)
@@ -454,6 +456,32 @@ func rewind_turn() -> void:
 		notify("Cannot rewind", "The turn could not be played back.")
 		return
 	go("battle", again)
+
+
+## Lists every foe the heroes can see, the most dangerous first.
+func show_foes() -> void:
+	var lines: Array[String] = []
+	var foes := battle.living(Unit.Team.ENEMY).filter(func(foe: Unit) -> bool: return battle.can_see(Unit.Team.PLAYER, foe))
+	var reach := {}
+	for foe: Unit in foes:
+		var cells := ThreatMap.threatened_by(battle, foe)
+		reach[foe] = battle.living(Unit.Team.PLAYER).filter(func(hero: Unit) -> bool: return cells.has(hero.cell)).size()
+	foes.sort_custom(func(a: Unit, b: Unit) -> bool: return reach[a] > reach[b])
+	for foe: Unit in foes:
+		lines.append(Describe.foe(foe, reach[foe]))
+	notify("Foes in sight", "\n".join(lines) if not lines.is_empty() else "No foe is in sight.")
+
+
+func ask_withdraw() -> void:
+	if phase != Phase.PLAYER:
+		return
+	var text := "The battle is lost; heroes still standing come home unhurt."
+	if session.campaign != null and session.campaign.is_permadeath():
+		text = "The battle is lost. Heroes who have fallen are gone for good."
+	confirm("Withdraw", text, "Withdraw", func() -> void:
+		if battle.withdraw():
+			_conclude()
+	)
 
 
 func ask_restart() -> void:

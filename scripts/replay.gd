@@ -61,6 +61,8 @@ func step_turn() -> void:
 
 ## Carries out one recorded order on `target`.
 static func apply(target: Battle, command: BattleLog.Command) -> bool:
+	if command.kind == "withdraw":
+		return target.withdraw()
 	if command.kind == "end_turn":
 		target.end_turn()
 		return true
