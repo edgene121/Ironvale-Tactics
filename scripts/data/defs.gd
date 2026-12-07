@@ -84,6 +84,10 @@ class WeatherDef:
 	var ranged_damage := 0
 	## Cells a fire spreads each round; zero means nothing catches fire.
 	var fire_spread := 1
+	## SP regained as a turn begins, or -1 for the usual amount.
+	var sp_recovery := -1
+	## Damage to a unit that starts its turn on high ground or in the air.
+	var lightning := 0
 
 	func _init(weather_id: String, reader: Reader) -> void:
 		id = weather_id
@@ -94,6 +98,10 @@ class WeatherDef:
 		movement = reader.integer("movement", 0)
 		ranged_damage = reader.integer("ranged_damage", 0)
 		fire_spread = reader.integer("fire_spread", 1)
+		sp_recovery = reader.integer("sp_recovery", -1)
+		lightning = reader.integer("lightning", 0)
+		if sp_recovery < -1 or lightning < 0:
+			reader.error("'sp_recovery' and 'lightning' cannot be negative")
 		if sight < 0 or fire_spread < 0:
 			reader.error("'sight' and 'fire_spread' cannot be negative")
 		reader.finish()

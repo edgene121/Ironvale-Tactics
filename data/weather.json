@@ -14,5 +14,13 @@
 	"dry": {
 		"name": "Dry spell", "description": "Tinder-dry ground: fire runs two cells a round.",
 		"tint": "d8a04020", "fire_spread": 2
+	},
+	"heat": {
+		"name": "Heatwave", "description": "Nobody catches their breath: no SP returns between turns, and fire runs two cells a round.",
+		"tint": "f0803018", "sp_recovery": 0, "fire_spread": 2
+	},
+	"storm": {
+		"name": "Thunderstorm", "description": "Lightning strikes for 4 anyone who starts a turn on high ground or in the air; rain dampens bows and fire.",
+		"tint": "28305850", "lightning": 4, "ranged_damage": -1, "fire_spread": 0
 	}
 }

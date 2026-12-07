@@ -229,6 +229,8 @@ static func _position_score(battle: Battle, unit: Unit, cell: Vector2i, threat: 
 	score += _aura_value(battle, unit, cell)
 	if battle.field.is_burning(cell):
 		score -= Field.FIRE_DAMAGE * FIRE_AVERSION
+	if battle.field.is_exposed(cell, unit.is_flying()):
+		score -= battle.field.lightning_damage() * FIRE_AVERSION
 	if cell != unit.cell and battle.known_trap(unit, cell) and battle.object_rules != null:
 		score -= battle.object_rules.trap_damage * TRAP_AVERSION
 	var danger := threat.expected_damage(unit, cell)

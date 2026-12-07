@@ -81,3 +81,17 @@ func pass_round() -> Array[Vector2i]:
 			grid.set_terrain(cell, grid.terrain_at(cell).burns_into)
 			spent.append(cell)
 	return spent
+
+
+## SP a unit regains as its turn begins: `usual`, or what the weather allows.
+func sp_recovery(usual: int) -> int:
+	return weather.sp_recovery if weather != null and weather.sp_recovery >= 0 else usual
+
+
+func lightning_damage() -> int:
+	return weather.lightning if weather != null else 0
+
+
+## Whether lightning finds a unit at `cell`: on high ground, or in the air.
+func is_exposed(cell: Vector2i, flying: bool) -> bool:
+	return lightning_damage() > 0 and (flying or grid.height_at(cell) > 0)

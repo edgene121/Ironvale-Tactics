@@ -59,7 +59,7 @@
 			"behavior": "hold"
 		}
 	],
-	"weather": "rain",
+	"weather": "storm",
 	"commander": "defensive",
 	"events": [
 		{

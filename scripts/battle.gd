@@ -455,18 +455,29 @@ func _raise_banners() -> void:
 			unit_affected.emit(ally.cell, "status", class_def.aura.name)
 
 
+## Damage from the ground or the sky as a turn begins, told with `report`.
+## Returns whether the unit still stands.
+func _harm_at_start(unit: Unit, amount: int, report: String) -> bool:
+	_tally_harm(unit, amount)
+	unit.take_damage(amount)
+	unit_affected.emit(unit.cell, "damage", "-%d" % amount)
+	message.emit(report % unit.name)
+	if unit.is_alive():
+		return true
+	message.emit("%s falls" % unit.name)
+	_settle_falls()
+	return false
+
+
 ## Recovery, then healing ground, then the ongoing effects of conditions.
 func _begin_turn(unit: Unit) -> void:
 	unit.reset_turn()
-	unit.restore_sp(SP_PER_TURN)
+	unit.restore_sp(field.sp_recovery(SP_PER_TURN))
 	if field.is_burning(unit.cell) and not unit.is_flying():
-		_tally_harm(unit, Field.FIRE_DAMAGE)
-		unit.take_damage(Field.FIRE_DAMAGE)
-		unit_affected.emit(unit.cell, "damage", "-%d" % Field.FIRE_DAMAGE)
-		message.emit("%s is caught in the flames" % unit.name)
-		if not unit.is_alive():
-			message.emit("%s falls" % unit.name)
-			_settle_falls()
+		if not _harm_at_start(unit, Field.FIRE_DAMAGE, "%s is caught in the flames"):
+			return
+	if field.is_exposed(unit.cell, unit.is_flying()):
+		if not _harm_at_start(unit, field.lightning_damage(), "%s is struck by lightning"):
 			return
 	var ground := mini(grid.healing_at(unit.cell), unit.max_hp - unit.hp)
 	if ground > 0:

@@ -27,6 +27,8 @@ static func field_tables() -> Dictionary:
 		"fog": {"name": "Fog", "description": "", "sight": 2},
 		"snow": {"name": "Snow", "description": "", "movement": -1},
 		"dry": {"name": "Dry", "description": "", "fire_spread": 2},
+		"heat": {"name": "Heat", "description": "", "sp_recovery": 0},
+		"storm": {"name": "Storm", "description": "", "lightning": 4},
 	}
 	source["skills"]["flame"] = Fixtures.skill(
 		"cell", [1, 3], [Fixtures.damage(50, "magical"), {"type": "ignite"}], {"radius": 1}
@@ -281,3 +283,63 @@ func test_high_ground_counts_when_bonds_are_in_play() -> void:
 	var from_above := Actions.forecast(fight, hero, hero.attack_action(), hero.cell, foe.cell)[0].damage
 	var level := Actions.forecast(fight, hero, hero.attack_action(), Vector2i(1, 1), foe.cell)[0].damage
 	equal(from_above, level + Actions.HEIGHT_DAMAGE, "high ground bonus kept")
+
+
+func test_a_heatwave_stops_sp_returning() -> void:
+	var fight := battle(["...."], [["fighter", PLAYER, Vector2i(0, 0)], ["fighter", ENEMY, Vector2i(3, 0)]], "heat")
+	var foe := fight.units[1]
+	foe.sp = 2
+	fight.end_turn()
+	equal(foe.sp, 2, "nothing comes back in the heat")
+	fight.field.weather = null
+	fight.end_turn()
+	fight.end_turn()
+	equal(foe.sp, 3, "the usual point once it breaks")
+
+
+func test_lightning_strikes_the_high_and_the_flying() -> void:
+	var source := field_tables()
+	source["classes"]["flyer"] = Fixtures.unit_class({"move_type": "flying"})
+	var definitions := Fixtures.data(source)
+	var fight := Fixtures.battle(PackedStringArray(["h...."]), [
+		["fighter", PLAYER, Vector2i(4, 0)], ["fighter", ENEMY, Vector2i(0, 0)],
+		["flyer", ENEMY, Vector2i(2, 0)], ["fighter", ENEMY, Vector2i(3, 0)],
+	], definitions)
+	fight.field.weather = definitions.weather["storm"]
+	check(fight.field.is_exposed(Vector2i(0, 0), false), "a hill is exposed")
+	check(fight.field.is_exposed(Vector2i(2, 0), true), "so is the air")
+	check(not fight.field.is_exposed(Vector2i(3, 0), false), "the plain is not")
+	fight.end_turn()
+	equal(fight.units[1].hp, fight.units[1].max_hp - 4, "struck on the hill")
+	equal(fight.units[2].hp, fight.units[2].max_hp - 4, "struck in the air")
+	equal(fight.units[3].hp, fight.units[3].max_hp, "spared on the plain")
+	fight.units[1].hp = 2
+	fight.end_turn()
+	fight.end_turn()
+	check(not fight.units[1].is_alive(), "lightning can strike a unit down")
+	check(fight.record.lines.any(func(line: Variant) -> bool: return line.text.contains("struck by lightning")), "and is told")
+
+
+func test_the_enemy_comes_down_off_a_hill_in_a_storm() -> void:
+	var fight := battle(["h........"], [["fighter", PLAYER, Vector2i(8, 0)], ["fighter", ENEMY, Vector2i(0, 0)]], "storm")
+	var foe := fight.units[1]
+	fight.end_turn()
+	foe.hp = foe.max_hp
+	var threat := ThreatMap.new(fight, ENEMY)
+	check(EnemyAI._position_score(fight, foe, Vector2i(0, 0), threat) < EnemyAI._position_score(fight, foe, Vector2i(1, 0), threat),
+		"a hill is worse than the plain beside it")
+	EnemyAI.take_turn(fight)
+	check(not fight.field.is_exposed(foe.cell, false), "off the high ground")
+
+
+func test_weather_values_are_checked() -> void:
+	var source := field_tables()
+	source["weather"]["bad"] = {"name": "Bad", "description": "", "lightning": -1, "sp_recovery": -3}
+	var broken := GameData.new()
+	check(not broken.load_tables(source), "refused")
+	check("\n".join(broken.errors).contains("cannot be negative"), "negative values")
+	var shipped := GameData.new()
+	check(shipped.load_directory(), "\n".join(shipped.errors))
+	equal(shipped.weather["heat"].sp_recovery, 0, "the heatwave")
+	check(shipped.weather["storm"].lightning > 0, "the thunderstorm")
+	equal(shipped.missions["causeway"].weather.id, "storm", "breaks over the causeway")

@@ -8,7 +8,7 @@
 	"troops": {"raider": 3, "marksman": 3, "warg": 3, "shaman": 4, "brute": 5, "cultist": 4, "crossbowman": 3, "dark_knight": 5, "lancer": 4, "harpy": 3, "standard_bearer": 4},
 	"leaders": {"warlord": 7, "necromancer": 6},
 	"objectives": {"rout": 4, "defeat_leader": 2, "survive": 2, "reach": 2},
-	"weather": {"clear": 6, "rain": 1, "fog": 1, "snow": 1, "dry": 1},
+	"weather": {"clear": 7, "rain": 1, "fog": 1, "snow": 1, "dry": 1, "heat": 1, "storm": 1},
 	"terrain": {
 		"open": ".", "forest": "f", "hill": "h", "wall": "#", "marsh": "~", "water": "w", "shrine": "+", "grass": "g"
 	}
