@@ -143,3 +143,13 @@ func test_the_theme_follows_text_size_and_contrast() -> void:
 	equal(bright.border_color, Color.WHITE, "in white")
 	check(large.get_color("font_disabled_color", "Button").get_luminance()
 		> usual.get_color("font_disabled_color", "Button").get_luminance(), "disabled buttons stay readable")
+
+
+func test_asking_before_ending_a_turn_is_kept() -> void:
+	var settings := Settings.new(PATH)
+	check(not settings.confirm_end_turn, "off unless chosen")
+	settings.confirm_end_turn = true
+	settings.save()
+	check(Settings.new(PATH).confirm_end_turn, "kept")
+	settings.apply_dict({"confirm_end_turn": 1})
+	check(not settings.confirm_end_turn, "only true turns it on")

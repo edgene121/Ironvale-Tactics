@@ -112,3 +112,26 @@ func test_equipment_mistakes_are_reported() -> void:
 	var report := "\n".join(broken.errors)
 	check(report.contains("cannot use 'blade' as armor"), "wrong slot")
 	check(report.contains("every class needs a weapon"), "unarmed class")
+
+
+func test_the_best_kit_is_put_on() -> void:
+	var campaign := Campaign.new(data)
+	var ann := campaign.roster[0]
+	campaign.inventory.add(data.items["great_blade"])
+	campaign.inventory.add(data.items["barbed"])
+	campaign.inventory.add(data.items["mail"])
+	equal(campaign.outfit(ann), 1, "one piece is better")
+	equal(ann.weapon().id, "great_blade", "the heavier blade")
+	check(not ann.equipment.has("armor"), "mail's lost step outweighs its protection")
+	equal(campaign.inventory.count(data.items["blade"]), 1, "the old blade goes to the stores")
+	equal(campaign.inventory.count(data.items["barbed"]), 1, "a weapon of another reach is left alone")
+	equal(campaign.outfit(ann), 0, "nothing more to gain")
+
+
+func test_the_company_is_outfitted_in_line_order() -> void:
+	var campaign := Campaign.new(data)
+	campaign.inventory.add(data.items["great_blade"])
+	equal(campaign.outfit_company(), 1, "one blade to give")
+	equal(campaign.roster[0].weapon().id, "great_blade", "the first in line takes it")
+	equal(campaign.roster[1].weapon().id, "blade", "the next keeps their own")
+	check(Campaign.kit_value(campaign.roster[0], data.items["mail"]) == 0.0, "mail is worth nothing to a fighter")

@@ -29,14 +29,14 @@ const DEFAULT_KEYS := {
 	"cursor_up": KEY_UP, "cursor_down": KEY_DOWN, "cursor_left": KEY_LEFT, "cursor_right": KEY_RIGHT,
 	"confirm": KEY_ENTER, "back": KEY_ESCAPE, "attack": KEY_A, "wait": KEY_W, "undo": KEY_U,
 	"next_hero": KEY_TAB, "end_turn": KEY_SPACE, "mount": KEY_M, "work": KEY_E, "restart": KEY_R,
-	"rewind": KEY_BACKSPACE,
+	"rewind": KEY_BACKSPACE, "foresight": KEY_F,
 }
 const ACTION_NAMES := {
 	"cursor_up": "Cursor up", "cursor_down": "Cursor down", "cursor_left": "Cursor left",
 	"cursor_right": "Cursor right", "confirm": "Choose / continue", "back": "Back / menu",
 	"attack": "Aim attack", "wait": "Wait", "undo": "Undo move", "next_hero": "Next hero",
 	"end_turn": "End turn", "mount": "Mount or dismount", "work": "Work an object", "restart": "Restart mission",
-	"rewind": "Rewind turn",
+	"rewind": "Rewind turn", "foresight": "Foresight (Story)",
 }
 ## Number keys pick skills and choices; they cannot be bound to anything else.
 const RESERVED: Array[Key] = [KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9]
@@ -50,6 +50,8 @@ var text_size := 15
 var high_contrast := false
 ## Field notes on what a battle brings that is new.
 var show_hints := true
+## Ask before ending a turn while heroes have yet to act.
+var confirm_end_turn := false
 ## Action -> Key.
 var keys := {}
 
@@ -113,7 +115,8 @@ func to_dict() -> Dictionary:
 		bound[action] = key_name(keys[action])
 	return {
 		"ui_scale": ui_scale, "palette": palette, "animation_speed": animation_speed, "text_size": text_size,
-		"high_contrast": high_contrast, "show_hints": show_hints, "keys": bound,
+		"high_contrast": high_contrast, "show_hints": show_hints, "confirm_end_turn": confirm_end_turn,
+		"keys": bound,
 	}
 
 
@@ -127,6 +130,8 @@ func apply_dict(saved: Dictionary) -> void:
 	high_contrast = contrast is bool and contrast
 	var hinting: Variant = saved.get("show_hints", true)
 	show_hints = hinting if hinting is bool else true
+	var asking: Variant = saved.get("confirm_end_turn", false)
+	confirm_end_turn = asking if asking is bool else false
 	var chosen: Variant = saved.get("palette", "standard")
 	palette = chosen if chosen is String and PALETTES.has(chosen) else "standard"
 	reset_keys()

@@ -62,9 +62,11 @@ func _ready() -> void:
 	_headline.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_headline.clip_text = true
 	var keys := session.settings.keys
-	_end_turn_button = UiKit.button("End turn (%s)" % Settings.key_name(keys["end_turn"]), end_turn)
+	_end_turn_button = UiKit.button("End turn (%s)" % Settings.key_name(keys["end_turn"]), ask_end_turn)
 	_arrange_button = UiKit.button("Arrange company", toggle_deploying, "Swap heroes between the starting cells before the first order")
-	UiKit.add_all(bar, [_headline, _arrange_button, _end_turn_button, UiKit.button("Menu (%s)" % Settings.key_name(keys["back"]), open_menu)])
+	var foresight := UiKit.button("Foresight", foresee, "What the enemy would do if the turn ended now")
+	foresight.visible = can_foresee()
+	UiKit.add_all(bar, [_headline, _arrange_button, foresight, _end_turn_button, UiKit.button("Menu (%s)" % Settings.key_name(keys["back"]), open_menu)])
 	_notes_bar = UiKit.row(10)
 	_note = UiKit.paragraph("", UiKit.ACCENT, UiKit.SMALL_SIZE)
 	UiKit.add_all(_notes_bar, [_note, UiKit.button("Got it", next_note), UiKit.button("No more notes", stop_notes)])
@@ -246,6 +248,20 @@ func select_next() -> void:
 		select(ready[(ready.find(selected) + 1) % ready.size()])
 
 
+## Ends the turn as the player asked, first checking with them when heroes
+## still have orders to give and the settings say to ask.
+func ask_end_turn() -> void:
+	if phase != Phase.PLAYER or modal != null:
+		return
+	var waiting := _ready_heroes()
+	if not session.settings.confirm_end_turn or waiting.is_empty():
+		end_turn()
+		return
+	var names := waiting.map(func(hero: Unit) -> String: return hero.name)
+	confirm("End turn", "%s %s not acted yet." % [", ".join(PackedStringArray(names)), "has" if names.size() == 1 else "have"],
+		"End turn", end_turn)
+
+
 func end_turn() -> void:
 	if phase != Phase.PLAYER or modal != null:
 		return
@@ -391,6 +407,20 @@ func open_menu() -> void:
 	open(dialog)
 
 
+## Whether the difficulty lets the heroes see the enemy's next turn.
+func can_foresee() -> bool:
+	var company := session.campaign
+	return company != null and company.mode != null and company.mode.foresight
+
+
+## Shows what each foe in sight would do if the turn ended now.
+func foresee() -> void:
+	if not can_foresee() or phase != Phase.PLAYER:
+		return
+	var lines := EnemyAI.foresee(battle)
+	notify("Foresight", "\n".join(lines) if not lines.is_empty() else "No foe in sight would act.")
+
+
 ## Whether the heroes' turn can be taken back: by hand, when an order was
 ## given in it, and not in ironman.
 func can_rewind() -> bool:
@@ -440,7 +470,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			if not step_back():
 				open_menu()
 		"end_turn":
-			end_turn()
+			ask_end_turn()
 		"confirm":
 			if phase == Phase.DONE:
 				finish()
@@ -459,6 +489,8 @@ func _unhandled_key_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			rewind_turn()
 			return
+		"foresight":
+			foresee()
 		"restart":
 			ask_restart()
 		"next_hero":

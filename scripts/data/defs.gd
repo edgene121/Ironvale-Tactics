@@ -124,6 +124,8 @@ class DifficultyDef:
 	## Permadeath, and no saving by hand, loading or restarting a battle: the
 	## autosave is the only record of the campaign.
 	var ironman := false
+	## The heroes may see what the enemy would do if the turn ended now.
+	var foresight := false
 
 	func _init(difficulty_id: String, reader: Reader) -> void:
 		id = difficulty_id
@@ -134,6 +136,7 @@ class DifficultyDef:
 		experience = reader.integer("experience", 100)
 		permadeath = reader.boolean("permadeath")
 		ironman = reader.boolean("ironman")
+		foresight = reader.boolean("foresight")
 		if gold < 0 or experience < 0:
 			reader.error("'gold' and 'experience' cannot be negative")
 		if ironman and not permadeath:

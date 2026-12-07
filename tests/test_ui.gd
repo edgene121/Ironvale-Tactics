@@ -136,6 +136,9 @@ func test_menus_lead_through_the_camp() -> void:
 	main.screen.refresh()
 	await press("Equip")
 	equal(campaign.roster[0].weapon().id, "steel_sword", "equipped through the screen")
+	await press("Best kit")
+	check(main.screen.modal != null, "nothing better in the stores, and it says so")
+	await press("Close")
 	await press("Remove")
 	check(not campaign.roster[0].equipment.has("armor"), "armour removed")
 	main.screen.select(1)
@@ -780,8 +783,10 @@ func test_the_codex_hides_what_has_not_been_met() -> void:
 	await press("Classes")
 	shown = buttons(main.screen).map(func(button: Button) -> String: return button.text)
 	check(shown.has("Knight"), "the company's classes")
+	main.session.profile.codex.felled["knight"] = 4
 	await press("Knight")
 	check(labels(main.screen).contains("Advances to Paladin or Sentinel"), "the knight's page")
+	check(labels(main.screen).contains("Struck down so far: 4"), "with the foes of the class felled")
 	await press("Ground")
 	check(main.screen.category == "terrain" and main.screen.chosen == null, "another category")
 	await press("Back")
@@ -957,3 +962,33 @@ func test_the_editor_fills_mirrors_and_undoes() -> void:
 	await press("Mirror")
 	equal(editor.map.terrain_at(Vector2i(10, 1)), "#", "the wall mirrored")
 	check(editor.map.enemy_zone.has(Vector2i(11, 4)), "and the starting cells")
+
+
+func test_ending_a_turn_early_can_ask_first() -> void:
+	var screen: BattleScreen = await start_battle()
+	await key(KEY_SPACE)
+	equal(screen.phase, BattleScreen.Phase.ENEMY, "by default the turn simply ends")
+	play_enemy_turn()
+	main.session.settings.confirm_end_turn = true
+	await key(KEY_SPACE)
+	check(screen.modal != null and labels(screen.modal).contains("not acted yet"), "now it asks first")
+	equal(screen.phase, BattleScreen.Phase.PLAYER, "and waits")
+	await press("End turn")
+	equal(screen.phase, BattleScreen.Phase.ENEMY, "ended once confirmed")
+
+
+func test_foresight_is_offered_on_story() -> void:
+	var screen: BattleScreen = await start_battle()
+	check(not screen.can_foresee(), "not on Normal")
+	await key(KEY_F)
+	check(screen.modal == null, "the key does nothing there")
+	clean_up()
+	await launch()
+	await new_campaign("Story")
+	await press("Begin mission")
+	var story: BattleScreen = main.screen
+	check(story.can_foresee(), "offered on Story")
+	await press("Foresight")
+	check(story.modal != null and labels(story.modal).contains(":"), "the enemy's turn is told")
+	await press("Close")
+	equal(story.phase, BattleScreen.Phase.PLAYER, "and the heroes' turn goes on")

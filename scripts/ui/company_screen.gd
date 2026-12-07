@@ -30,7 +30,11 @@ func _ready() -> void:
 	])
 	content.add_child(columns)
 	var actions := UiKit.row()
-	actions.add_child(UiKit.button("Back", go.bind("campaign")))
+	UiKit.add_all(actions, [
+		UiKit.button("Best kit", outfit, "The best of the stores for this hero, slot by slot"),
+		UiKit.button("Outfit all", outfit_all, "The best of the stores for everyone, in line order"),
+		UiKit.button("Back", go.bind("campaign")),
+	])
 	content.add_child(actions)
 	refresh()
 
@@ -38,6 +42,20 @@ func _ready() -> void:
 func select(index: int) -> void:
 	selected = index
 	refresh()
+
+
+func outfit() -> void:
+	_report_outfit(session.campaign.outfit(_hero()))
+
+
+func outfit_all() -> void:
+	_report_outfit(session.campaign.outfit_company())
+
+
+func _report_outfit(changed: int) -> void:
+	_changed()
+	if changed == 0:
+		notify("Best kit", "Nothing in the stores is better than what is worn.")
 
 
 func equip(item: Defs.ItemDef) -> void:

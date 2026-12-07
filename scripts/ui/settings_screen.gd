@@ -52,6 +52,8 @@ func refresh() -> void:
 		"Bright edges on frames, buttons and units"))
 	_body.add_child(_toggle("Field notes", settings.show_hints, toggle_hints,
 		"A word on each new thing a battle brings, given once"))
+	_body.add_child(_toggle("Ask before ending a turn", settings.confirm_end_turn, toggle_confirm,
+		"When heroes have yet to act"))
 	_body.add_child(UiKit.label("Team colours", UiKit.ACCENT))
 	for id: String in Settings.PALETTES:
 		var entry := UiKit.row()
@@ -113,6 +115,11 @@ func _toggle(title: String, value: bool, action: Callable, tooltip: String) -> C
 	button.name = title
 	UiKit.add_all(entry, [caption, button])
 	return entry
+
+
+func toggle_confirm() -> void:
+	session.settings.confirm_end_turn = not session.settings.confirm_end_turn
+	_changed()
 
 
 func toggle_hints() -> void:

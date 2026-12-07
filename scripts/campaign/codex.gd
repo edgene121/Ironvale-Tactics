@@ -13,6 +13,8 @@ const CATEGORY_NAMES := {
 	"items": "Equipment", "terrain": "Ground", "weather": "Weather",
 }
 
+## Class id -> foes of that class struck down, ever; summoned ones do not count.
+var felled := {}
 ## Category -> {id: true}.
 var seen := {}
 
@@ -22,6 +24,7 @@ func _init() -> void:
 
 
 func clear() -> void:
+	felled.clear()
 	seen.clear()
 	for category in CATEGORIES:
 		seen[category] = {}
@@ -110,6 +113,9 @@ func note_item(item: Defs.ItemDef) -> int:
 func note_battle(battle: RefCounted) -> int:
 	var found := 1 if note("missions", battle.mission_id) else 0
 	for unit in battle.units:
+		if unit.team != 0 and not unit.is_alive() and unit.summoner == null:
+			var class_id: String = unit.character.class_def.id
+			felled[class_id] = felled.get(class_id, 0) + 1
 		found += note_class(unit.character.class_def)
 		for condition: Variant in unit.conditions:
 			if note("statuses", condition.status.id):
@@ -141,14 +147,22 @@ func to_dict() -> Dictionary:
 		var ids: Array = seen[category].keys()
 		ids.sort()
 		result[category] = ids
+	result["felled"] = felled.duplicate()
 	return result
 
 
-## Takes the ids of `saved` that are lists of strings, ignoring the rest.
+## Takes the ids of `saved` that are lists of strings, and the counts of foes
+## felled that are whole and above zero, ignoring the rest.
 func apply_dict(saved: Variant) -> void:
 	clear()
 	if not saved is Dictionary:
 		return
+	var counts: Variant = saved.get("felled", {})
+	if counts is Dictionary:
+		for class_id: Variant in counts:
+			var count: Variant = counts[class_id]
+			if class_id is String and (count is int or count is float) and count > 0:
+				felled[class_id] = int(count)
 	for category: Variant in saved:
 		var ids: Variant = saved[category]
 		if not seen.has(category) or not ids is Array:

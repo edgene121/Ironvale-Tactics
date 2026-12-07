@@ -164,3 +164,32 @@ func test_stunned_and_rooted_units() -> void:
 	battle.units[1].add_condition(data.statuses["stun"], 1, false)
 	battle.end_turn()
 	check(EnemyAI.next_plan(battle) == null, "a stunned side has nothing to plan")
+
+
+func test_foresight_tells_the_enemy_turn_without_playing_it() -> void:
+	var battle := Fixtures.battle(PackedStringArray(["........"]), [
+		["plain", PLAYER, Vector2i.ZERO], ["plain", ENEMY, Vector2i(4, 0)], ["plain", ENEMY, Vector2i(7, 0)],
+	], data)
+	battle.units[2].behavior = "hold"
+	var lines := EnemyAI.foresee(battle)
+	equal(lines.size(), 2, "a line for each foe")
+	check(lines[0].begins_with("Unit 1: moves to 1,0, hits Unit 0 for"), "the near one closes in and strikes (%s)" % lines[0])
+	equal(lines[1], "Unit 2: holds its ground", "the far one holds")
+	equal(battle.units[1].cell, Vector2i(4, 0), "nothing moved in the real battle")
+	equal(battle.units[0].hp, battle.units[0].max_hp, "and nobody was hurt")
+	equal(battle.active_team, PLAYER, "and it is still the heroes' turn")
+	EnemyAI.take_turn(battle.snapshot())
+	battle.end_turn()
+	EnemyAI.take_turn(battle)
+	equal(battle.units[1].cell, Vector2i(1, 0), "the real turn goes as foreseen")
+
+
+func test_foresight_keeps_hidden_foes_hidden() -> void:
+	var source := Fixtures.tables()
+	source["weather"] = {"fog": {"name": "Fog", "description": "", "sight": 2}}
+	var foggy := Fixtures.data(source)
+	var battle := Fixtures.battle(PackedStringArray(["........"]), [
+		["fighter", PLAYER, Vector2i.ZERO], ["fighter", ENEMY, Vector2i(7, 0)],
+	], foggy)
+	battle.field.weather = foggy.weather["fog"]
+	equal(EnemyAI.foresee(battle), [] as Array[String], "a foe in the fog is not told")

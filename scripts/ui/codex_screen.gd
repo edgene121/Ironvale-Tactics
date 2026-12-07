@@ -91,6 +91,9 @@ func page_lines(entry: Variant) -> Array[String]:
 			lines = Describe.mission_sheet(entry)
 		"classes":
 			lines = Describe.class_sheet(entry)
+			var felled: int = session.profile.codex.felled.get(entry.id, 0)
+			if felled > 0:
+				lines.append("Struck down so far: %d" % felled)
 		"skills":
 			lines.assign(Describe.action(entry, null).split("\n").slice(1))
 		"statuses":

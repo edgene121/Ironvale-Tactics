@@ -1,7 +1,7 @@
 {
 	"story": {
-		"name": "Story", "description": "Foes a level weaker, more gold and experience. Fallen heroes return after a victory.",
-		"enemy_level": -1, "gold": 125, "experience": 125
+		"name": "Story", "description": "Foes a level weaker, more gold and experience. Fallen heroes return after a victory, and Foresight shows what the enemy would do next.",
+		"enemy_level": -1, "gold": 125, "experience": 125, "foresight": true
 	},
 	"normal": {
 		"name": "Normal", "description": "The campaign as designed. Fallen heroes return after a victory."

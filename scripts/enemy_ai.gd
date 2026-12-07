@@ -23,6 +23,8 @@ const COVER_WEIGHT := 0.8
 const SUPPORT_WEIGHT := 1.5
 ## Share of what an aura is worth to each ally a bearer would stand near.
 const AURA_WEIGHT := 0.5
+## Most enemy steps a foresight plays out, against a turn that never ends.
+const FORESIGHT_STEPS := 100
 ## How strongly a unit shuns ground that is on fire, per point of fire damage.
 const FIRE_AVERSION := 2.0
 ## How strongly a unit shuns a trap it knows of, per point of its damage.
@@ -423,3 +425,44 @@ static func _aura_value(battle: Battle, unit: Unit, cell: Vector2i) -> float:
 		if ally != unit and apart <= class_def.aura_radius:
 			value += ActionScorer.status_weight(ally, class_def.aura, class_def.aura.duration) * AURA_WEIGHT
 	return value
+
+
+## What the enemy would do if the heroes ended their turn now, played out on a
+## copy of the battle: a line for each foe the heroes can see that acts.
+static func foresee(battle: Battle) -> Array[String]:
+	var lines: Array[String] = []
+	var copy: Battle = battle.snapshot()
+	copy.end_turn()
+	var turn := copy.turn
+	var steps := 0
+	while copy.active_team == Unit.Team.ENEMY and copy.turn == turn and steps < FORESIGHT_STEPS:
+		steps += 1
+		var plan := next_plan(copy)
+		if plan == null:
+			break
+		var index := copy.units.find(plan.unit)
+		var seen := index < battle.units.size() and battle.can_see(Unit.Team.PLAYER, battle.units[index])
+		var health := {}
+		for hero in copy.living(Unit.Team.PLAYER):
+			health[hero] = hero.hp
+		var from := plan.unit.cell
+		execute(copy, plan)
+		if seen:
+			lines.append("%s: %s" % [plan.unit.name, _foreseen(plan, from, health)])
+	return lines
+
+
+## "moves to 3,4, hits Aldric for 6" for a plan carried out from `from`, with
+## the heroes' health before it in `health`.
+static func _foreseen(plan: Plan, from: Vector2i, health: Dictionary) -> String:
+	var parts: Array[String] = []
+	if plan.unit.cell != from:
+		parts.append("moves to %d,%d" % [plan.unit.cell.x, plan.unit.cell.y])
+	var struck := false
+	for hero: Unit in health:
+		if hero.hp < health[hero]:
+			struck = true
+			parts.append("hits %s for %d%s" % [hero.name, health[hero] - hero.hp, " - falls" if not hero.is_alive() else ""])
+	if not struck and plan.action != null:
+		parts.append("uses " + plan.action.name)
+	return ", ".join(parts) if not parts.is_empty() else "holds its ground"

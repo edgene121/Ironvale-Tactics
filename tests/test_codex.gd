@@ -85,7 +85,7 @@ func test_the_codex_is_kept_in_the_profile() -> void:
 	equal(again.codex.count(), 2, "nothing else")
 	var codex := Codex.new()
 	codex.apply_dict({"classes": ["hound", 4, null], "dragons": ["red"], "items": "blade"})
-	equal(codex.to_dict(), {"missions": [], "classes": ["hound"], "skills": [], "statuses": [], "items": [], "terrain": [], "weather": []},
+	equal(codex.to_dict(), {"missions": [], "classes": ["hound"], "skills": [], "statuses": [], "items": [], "terrain": [], "weather": [], "felled": {}},
 		"only lists of ids in known categories are taken")
 	codex.apply_dict("nonsense")
 	equal(codex.count(), 0, "a damaged codex starts empty")
@@ -137,3 +137,22 @@ func test_codex_pages_describe_the_shipped_data() -> void:
 	check(plain.contains("foot 1") and plain.contains("flying 1"), "movement costs")
 	for skill: Variant in shipped.skills.values():
 		check(Describe.action(skill, null).begins_with(skill.name), "%s reads without a user" % skill.id)
+
+
+func test_the_codex_counts_foes_struck_down() -> void:
+	var battle := Fixtures.battle(PackedStringArray(["....."]), [
+		["fighter", Unit.Team.PLAYER, Vector2i.ZERO], ["hound", Unit.Team.ENEMY, Vector2i(3, 0)],
+		["hound", Unit.Team.ENEMY, Vector2i(4, 0)], ["fighter", Unit.Team.PLAYER, Vector2i(1, 0)],
+	], data)
+	battle.units[1].hp = 0
+	battle.units[3].hp = 0
+	var codex := Codex.new()
+	codex.note_battle(battle)
+	equal(codex.felled, {"hound": 1}, "one hound down; fallen heroes are no foes")
+	codex.note_battle(battle)
+	equal(codex.felled["hound"], 2, "counted battle after battle")
+	var again := Codex.new()
+	again.apply_dict(codex.to_dict())
+	equal(again.felled, {"hound": 2}, "kept")
+	again.apply_dict({"felled": {"hound": -1, "fighter": "many", "caster": 3}})
+	equal(again.felled, {"caster": 3}, "only sensible counts are taken")

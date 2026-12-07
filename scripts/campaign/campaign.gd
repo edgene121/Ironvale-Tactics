@@ -456,6 +456,53 @@ func equip(member: Character, item: Defs.ItemDef) -> bool:
 	return true
 
 
+## How much `item` is worth to `member`, by the stats it changes: double for
+## the stat the hero fights with, more for movement, little for SP.
+static func kit_value(member: Character, item: Defs.ItemDef) -> float:
+	var fights_with := "attack" if member.stat("attack") >= member.stat("magic") else "magic"
+	var weights := {"hp": 0.5, "sp": 0.3, "defense": 1.0, "resistance": 1.0, "movement": 3.0}
+	weights[fights_with] = 2.0
+	var value := 0.0
+	for stat: String in item.modifiers:
+		value += item.modifiers[stat] * weights.get(stat, 0.0)
+	return value
+
+
+## Puts the best piece of the stores that `member` can use in each slot, when
+## it is worth more than what is worn. A weapon is only changed for one with the
+## same reach, so an archer stays an archer. Returns how many pieces changed.
+func outfit(member: Character) -> int:
+	var changed := 0
+	for slot in Defs.EQUIPMENT_SLOTS:
+		var worn: Defs.ItemDef = member.equipment.get(slot)
+		var best: Defs.ItemDef = null
+		var best_value := kit_value(member, worn) if worn != null else 0.0
+		for item in inventory.items(slot):
+			if not member.class_def.can_equip(item):
+				continue
+			if slot == "weapon" and (worn == null or not _same_reach(worn, item)):
+				continue
+			var value := kit_value(member, item)
+			if value > best_value:
+				best = item
+				best_value = value
+		if best != null and equip(member, best):
+			changed += 1
+	return changed
+
+
+## Outfits the whole company in its line order, so those who take the field
+## choose first. Returns how many pieces changed.
+func outfit_company() -> int:
+	var changed := 0
+	for member in roster:
+		changed += outfit(member)
+	return changed
+
+
+static func _same_reach(a: Defs.ItemDef, b: Defs.ItemDef) -> bool:
+	return a.attack.min_range == b.attack.min_range and a.attack.max_range == b.attack.max_range
+
 ## Returns a worn item to the stores. A weapon can only be swapped for another.
 func unequip(member: Character, slot: String) -> bool:
 	if slot == "weapon" or not member.equipment.has(slot):
