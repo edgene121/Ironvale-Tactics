@@ -80,7 +80,7 @@ func test_a_won_skirmish_sets_a_record() -> void:
 	session.new_campaign()
 	var first := _win(session)
 	check(first.new_best, "the first victory sets the record")
-	var key := session.skirmish.record_key()
+	var key: String = session.skirmish.record_key()
 	equal(session.profile.records.record(key)["turns"], 1, "won on the first turn")
 	var second := _win(session)
 	check(not second.new_best, "an equal victory does not")

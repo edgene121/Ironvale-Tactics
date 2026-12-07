@@ -39,6 +39,7 @@ func _ready() -> void:
 		_bonds_button(),
 		_talk_button(),
 		UiKit.button("Skirmish", go.bind("skirmish", "campaign")),
+		_war_table_button(),
 		UiKit.button("Hall of heroes", go.bind("hall", "campaign")),
 		UiKit.button("Codex", go.bind("codex", "campaign")),
 		UiKit.button("Settings", go.bind("settings", "campaign")),
@@ -188,6 +189,13 @@ func _company() -> Control:
 			UiKit.MUTED, UiKit.SMALL_SIZE
 		))
 	return list
+
+
+## Missions already won can be fought again from the war table.
+func _war_table_button() -> Button:
+	var result := UiKit.button("War table", go.bind("war_table"), "Fight a won mission again")
+	result.disabled = session.campaign.progress == 0
+	return result
 
 
 ## Opens the first interlude waiting to be heard.

@@ -3,6 +3,7 @@ extends "res://scripts/ui/screen.gd"
 
 const Campaign := preload("res://scripts/campaign/campaign.gd")
 const Describe := preload("res://scripts/ui/describe.gd")
+const Rehearsal := preload("res://scripts/campaign/rehearsal.gd")
 const Records := preload("res://scripts/skirmish/records.gd")
 const Unit := preload("res://scripts/unit.gd")
 
@@ -91,7 +92,7 @@ func _describe_spoils(summary: VBoxContainer) -> void:
 
 ## Bonds that deepened and heroes who can now be promoted.
 func _describe_growth(summary: VBoxContainer) -> void:
-	var bonds := session.campaign.bonds if not report.skirmish else session.skirmish.company.bonds
+	var bonds: Variant = session.campaign.bonds if not report.skirmish else session.skirmish.company.bonds
 	for milestone in report.milestones:
 		summary.add_child(UiKit.paragraph(
 			"%s and %s reached bond rank %s and have something to say in camp."
@@ -102,9 +103,12 @@ func _describe_growth(summary: VBoxContainer) -> void:
 
 
 func _describe_skirmish(summary: VBoxContainer, actions: HBoxContainer) -> void:
-	var plan := session.skirmish
+	var plan: Variant = session.skirmish
+	# A mission fought again from the war table, rather than a skirmish.
+	var again: bool = plan is Rehearsal
 	if report.victory:
-		summary.add_child(UiKit.label("Skirmish won!", UiKit.ACCENT, UiKit.TITLE_SIZE))
+		var title := "%s won again!" % plan.mission.name if again else "Skirmish won!"
+		summary.add_child(UiKit.label(title, UiKit.ACCENT, UiKit.TITLE_SIZE))
 		if report.new_best:
 			summary.add_child(UiKit.paragraph("A new best for this skirmish: %s." % Records.describe(
 				session.profile.records.record(plan.record_key())
@@ -122,12 +126,12 @@ func _describe_skirmish(summary: VBoxContainer, actions: HBoxContainer) -> void:
 	else:
 		UiKit.add_all(summary, [
 			UiKit.label("Defeat", UiKit.BAD, UiKit.TITLE_SIZE),
-			UiKit.paragraph("The company falls back. Nothing from this skirmish is kept."),
+			UiKit.paragraph("The company falls back. Nothing from this %s is kept." % ("battle" if again else "skirmish")),
 		])
 	var back := "campaign" if session.campaign != null and not plan.practice else "title"
 	UiKit.add_all(actions, [
 		UiKit.button("Fight again", func() -> void: go("battle", plan.create_battle())),
-		UiKit.button("New skirmish", go.bind("skirmish", back)),
+		UiKit.button("War table", go.bind("war_table")) if again else UiKit.button("New skirmish", go.bind("skirmish", back)),
 		UiKit.button("Back to camp" if back == "campaign" else "Main menu", go.bind(back)),
 	])
 

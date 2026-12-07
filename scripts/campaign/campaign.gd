@@ -310,16 +310,25 @@ func finish(battle: Battle) -> Report:
 ## Settles a won skirmish: the company keeps what it learned and is paid, but
 ## the campaign does not move on.
 func finish_skirmish(battle: Battle, mission: MissionDef) -> Report:
+	if battle.mission_id != mission.id:
+		var report := Report.new()
+		report.skirmish = true
+		return report
+	return finish_aside(battle, mission.reward_gold)
+
+
+## Settles a battle fought away from the campaign's road, a skirmish or a
+## mission fought again: experience, bonds and spoils are kept, with `gold_won`
+## and whatever chests held for a victory, but the campaign does not move on.
+func finish_aside(battle: Battle, gold_won: int) -> Report:
 	var report := Report.new()
 	report.skirmish = true
-	if battle.mission_id != mission.id:
-		return report
 	_enter_in_hall(battle)
 	if battle.winner() != Unit.Team.PLAYER:
 		_bury(battle, report)
 		return report
 	_settle(battle, report)
-	report.gold = mission.reward_gold + battle.found_gold
+	report.gold = gold_won + battle.found_gold
 	gold += report.gold
 	return report
 

@@ -15,6 +15,7 @@ const ShopScreen := preload("res://scripts/ui/shop_screen.gd")
 const SkirmishScreen := preload("res://scripts/ui/skirmish_screen.gd")
 const TalkDialog := preload("res://scripts/ui/talk_dialog.gd")
 const TitleScreen := preload("res://scripts/ui/title_screen.gd")
+const WarTableScreen := preload("res://scripts/ui/war_table_screen.gd")
 const Unit := preload("res://scripts/unit.gd")
 
 ## Kept apart from real saves, and removed after every test.
@@ -892,3 +893,32 @@ func test_a_turn_is_rewound_from_the_pause_menu() -> void:
 	equal(rewound.battle.units[0].cell, standing, "the hero is back where the turn began")
 	equal(rewound.battle.turn, 2, "on the same turn")
 	equal(rewound.battle.record.commands.size(), mark, "with the earlier orders kept")
+
+
+func test_a_won_mission_is_fought_again_from_the_war_table() -> void:
+	var screen: BattleScreen = await start_battle()
+	for foe in screen.battle.living(Unit.Team.ENEMY):
+		foe.hp = 0
+	screen.battle.waves.clear()
+	screen.end_turn()
+	await settle()
+	await press("Continue")
+	await press("Continue")
+	check(main.screen is CampaignScreen, "back in camp")
+	var first: String = main.session.campaign.taken[0]
+	await press("War table")
+	check(main.screen is WarTableScreen, "the war table")
+	check(labels(main.screen).contains(main.session.data.missions[first].name), "the won mission is listed")
+	await press("Fight again")
+	var again: BattleScreen = main.screen
+	equal(again.battle.mission_id, "", "a battle apart from the road")
+	for foe in again.battle.living(Unit.Team.ENEMY):
+		foe.hp = 0
+	again.battle.waves.clear()
+	again.end_turn()
+	await settle()
+	await press("Continue")
+	check(labels(main.screen).contains("won again!"), "the report says so")
+	await press("War table")
+	check(main.screen is WarTableScreen, "back to the war table")
+	equal(main.session.campaign.progress, 1, "the campaign has not moved on")

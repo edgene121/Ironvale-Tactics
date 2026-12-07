@@ -8,6 +8,7 @@ const CustomMap := preload("res://scripts/skirmish/custom_map.gd")
 const GameData := preload("res://scripts/data/game_data.gd")
 const MapLibrary := preload("res://scripts/skirmish/map_library.gd")
 const Profile := preload("res://scripts/campaign/profile.gd")
+const Rehearsal := preload("res://scripts/campaign/rehearsal.gd")
 const SaveGame := preload("res://scripts/campaign/save_game.gd")
 const Settings := preload("res://scripts/settings.gd")
 const Skirmish := preload("res://scripts/skirmish/skirmish.gd")
@@ -23,8 +24,9 @@ var profile: Profile
 var settings: Settings
 ## Null until a campaign is started or loaded.
 var campaign: Campaign
-## The skirmish last set up, so that it can be fought again.
-var skirmish: Skirmish
+## The skirmish (a Skirmish) or mission fought again (a Rehearsal) last set
+## up, so that it can be fought again. Both make battles with no mission id.
+var skirmish: Variant = null
 
 
 func _init(game_data: GameData, save_directory: String) -> void:
@@ -84,7 +86,7 @@ func finish_mission(battle: Battle) -> Campaign.Report:
 	report.record = battle.record
 	update_codex(battle)
 	var won := battle.winner() == Unit.Team.PLAYER
-	if won and battle.mission_id == "":
+	if won and battle.mission_id == "" and skirmish.record_key() != "":
 		profile.skirmish_wins += 1
 		var falls := 0
 		for tally in battle.record.standings(Unit.Team.PLAYER):
@@ -142,3 +144,9 @@ func autosave(battle: Battle = null) -> void:
 	var outcome := saves.write(SaveGame.AUTOSAVE, campaign, battle)
 	if outcome != OK:
 		push_warning("Autosave failed: %s" % error_string(outcome))
+
+
+## Sets up `mission`, already won, to be fought again by the open campaign.
+func plan_rehearsal(mission: GameData.MissionDef) -> Rehearsal:
+	skirmish = Rehearsal.new(mission, campaign)
+	return skirmish

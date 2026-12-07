@@ -20,6 +20,7 @@ const ShopScreen := preload("res://scripts/ui/shop_screen.gd")
 const SkirmishScreen := preload("res://scripts/ui/skirmish_screen.gd")
 const TitleScreen := preload("res://scripts/ui/title_screen.gd")
 const UiKit := preload("res://scripts/ui/ui_kit.gd")
+const WarTableScreen := preload("res://scripts/ui/war_table_screen.gd")
 
 ## Tests point this elsewhere before the node enters the tree.
 var save_directory := SaveGame.DEFAULT_DIRECTORY
@@ -79,6 +80,8 @@ func show_screen(destination: String, payload: Variant = null) -> void:
 			next = CodexScreen.new(session, payload)
 		"saves":
 			next = SavesScreen.new(session, payload)
+		"war_table":
+			next = WarTableScreen.new(session)
 		"settings":
 			next = SettingsScreen.new(session, payload)
 		"quit":
