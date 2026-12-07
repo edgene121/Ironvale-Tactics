@@ -1,14 +1,15 @@
 extends RefCounted
-## What the player has come across, ever: classes fought beside or against,
-## skills and the conditions they cause, equipment owned, ground stood on and
-## weather fought in. The codex screen shows these and keeps the rest hidden.
+## What the player has come across, ever: campaign missions fought, classes
+## fought beside or against, skills and the conditions they cause, equipment
+## owned, ground stood on and weather fought in. The codex screen shows these
+## and keeps the rest hidden.
 ## Kept in the profile, across campaigns.
 
 const Defs := preload("res://scripts/data/defs.gd")
 
-const CATEGORIES: Array[String] = ["classes", "skills", "statuses", "items", "terrain", "weather"]
+const CATEGORIES: Array[String] = ["missions", "classes", "skills", "statuses", "items", "terrain", "weather"]
 const CATEGORY_NAMES := {
-	"classes": "Classes", "skills": "Skills", "statuses": "Conditions",
+	"missions": "Missions", "classes": "Classes", "skills": "Skills", "statuses": "Conditions",
 	"items": "Equipment", "terrain": "Ground", "weather": "Weather",
 }
 
@@ -51,6 +52,7 @@ func count(category := "") -> int:
 static func entries(data: RefCounted, category: String) -> Array:
 	var table: Dictionary
 	match category:
+		"missions": table = data.missions
 		"classes": table = data.classes
 		"skills": table = data.skills
 		"statuses": table = data.statuses
@@ -103,10 +105,10 @@ func note_item(item: Defs.ItemDef) -> int:
 	return found
 
 
-## Notes everyone who fought, the ground of the whole map and the weather.
-## Returns how many entries were new.
+## Notes the mission, everyone who fought, the ground of the whole map and the
+## weather. Returns how many entries were new.
 func note_battle(battle: RefCounted) -> int:
-	var found := 0
+	var found := 1 if note("missions", battle.mission_id) else 0
 	for unit in battle.units:
 		found += note_class(unit.character.class_def)
 		for condition: Variant in unit.conditions:

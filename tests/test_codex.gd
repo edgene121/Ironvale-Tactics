@@ -37,7 +37,7 @@ func test_entries_are_noted_once() -> void:
 	var names := Codex.entries(data, "terrain").map(func(entry: Variant) -> String: return entry.name)
 	equal(names, ["Forest", "Plain", "Wall"], "entries by name")
 	equal(Codex.id_of("terrain", data.terrain["f"]), "f", "ground goes by its symbol")
-	equal(Codex.size_of(data), data.classes.size() + data.skills.size() + data.statuses.size()
+	equal(Codex.size_of(data), data.missions.size() + data.classes.size() + data.skills.size() + data.statuses.size()
 		+ data.items.size() + data.terrain.size() + data.weather.size(), "everything there is")
 	for category in Codex.CATEGORIES:
 		check(Codex.CATEGORY_NAMES.has(category), "%s has a name" % category)
@@ -85,7 +85,7 @@ func test_the_codex_is_kept_in_the_profile() -> void:
 	equal(again.codex.count(), 2, "nothing else")
 	var codex := Codex.new()
 	codex.apply_dict({"classes": ["hound", 4, null], "dragons": ["red"], "items": "blade"})
-	equal(codex.to_dict(), {"classes": ["hound"], "skills": [], "statuses": [], "items": [], "terrain": [], "weather": []},
+	equal(codex.to_dict(), {"missions": [], "classes": ["hound"], "skills": [], "statuses": [], "items": [], "terrain": [], "weather": []},
 		"only lists of ids in known categories are taken")
 	codex.apply_dict("nonsense")
 	equal(codex.count(), 0, "a damaged codex starts empty")
@@ -104,6 +104,7 @@ func test_finishing_a_battle_fills_the_codex_and_earns_achievements() -> void:
 		foe.hp = 0
 	var report := session.finish_mission(battle)
 	check(session.profile.codex.has("classes", "fighter"), "the foes were noted")
+	check(session.profile.codex.has("missions", "field"), "and the mission")
 	check(report.achievements.has(reader), "the codex achievement is announced")
 	var reread := Profile.new(DIRECTORY.path_join("profile.json"))
 	equal(reread.codex.count(), session.profile.codex.count(), "and saved")
@@ -119,6 +120,9 @@ func test_codex_pages_describe_the_shipped_data() -> void:
 	check(sheet.contains("rides a destrier"), "its mount")
 	var knight := "\n".join(Describe.class_sheet(shipped.classes["knight"]))
 	check(knight.contains("At level 1: HP") and knight.contains("Advances to Paladin or Sentinel"), "a base class")
+	var keep := "\n".join(Describe.mission_sheet(shipped.missions["keep"]))
+	check(keep.contains("Objective:") and keep.contains("Warlord x1"), "a mission")
+	check(keep.contains("room for"), "with its size")
 	var poison := "\n".join(Describe.status_sheet(shipped.statuses["poison"]))
 	check(poison.contains("An ailment") and poison.contains("damage at the start"), "an ailment")
 	var stun := "\n".join(Describe.status_sheet(shipped.statuses["stunned"]))

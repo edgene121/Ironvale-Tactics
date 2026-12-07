@@ -438,3 +438,20 @@ static func terrain_sheet(entry: Defs.TerrainDef, terrain: Dictionary) -> Array[
 
 static func _terrain_name(symbol: String, terrain: Dictionary) -> String:
 	return terrain[symbol].name.to_lower() if terrain.has(symbol) else symbol
+
+
+## A codex page for a mission: its briefing, goal, foes, sky and reward.
+static func mission_sheet(mission: MissionDef) -> Array[String]:
+	var lines: Array[String] = [mission.briefing, "Objective: " + mission.objective.describe()]
+	lines.append("Enemies: " + enemy_roster(mission))
+	if not mission.waves.is_empty():
+		lines.append("Reinforcements arrive during the battle.")
+	if mission.weather != null:
+		lines.append(weather(mission.weather))
+	if mission.commander != null:
+		lines.append(commander(mission.commander))
+	var map := "%d by %d" % [mission.rows[0].length(), mission.rows.size()]
+	lines.append("The field is %s, with room for %d heroes." % [map, mission.deployment.size()])
+	if mission.reward_gold > 0:
+		lines.append("Reward: %d gold" % mission.reward_gold)
+	return lines

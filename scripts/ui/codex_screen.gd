@@ -1,6 +1,7 @@
 extends "res://scripts/ui/screen.gd"
-## The codex: classes, skills, conditions, equipment, ground and weather, each
-## described from the data once it has been come across, and hidden until then.
+## The codex: missions, classes, skills, conditions, equipment, ground and
+## weather, each described from the data once it has been come across, and
+## hidden until then.
 
 const Codex := preload("res://scripts/campaign/codex.gd")
 const Describe := preload("res://scripts/ui/describe.gd")
@@ -10,7 +11,7 @@ const HIDDEN := "???"
 
 ## The screen to go back to.
 var return_to: String
-var category := "classes"
+var category := "missions"
 ## The entry shown on the right, or null.
 var chosen: Variant
 var _tabs: HBoxContainer
@@ -86,6 +87,8 @@ func refresh() -> void:
 func page_lines(entry: Variant) -> Array[String]:
 	var lines: Array[String] = []
 	match category:
+		"missions":
+			lines = Describe.mission_sheet(entry)
 		"classes":
 			lines = Describe.class_sheet(entry)
 		"skills":
