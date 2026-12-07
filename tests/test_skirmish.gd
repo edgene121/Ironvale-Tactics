@@ -187,3 +187,15 @@ func test_objects_come_with_the_seed() -> void:
 	equal(again, first, "the difficulty does not move them")
 	var battle := plan("vault").create_battle()
 	equal(battle.objects.size(), first.size(), "the battle sets them out")
+
+
+## Seed 39974 once sent a rider in through the marsh on the enemy's edge.
+func test_reinforcements_only_arrive_where_they_can_stand() -> void:
+	for difficulty: Variant in data.skirmish_rules.difficulties:
+		var skirmish := plan("39974", difficulty.id)
+		equal(skirmish.errors, [] as Array[String], "%s reads cleanly" % difficulty.id)
+		var grid := skirmish.create_battle().grid
+		for wave in skirmish.mission.waves:
+			for spawn in wave.spawns:
+				var move_type: String = spawn.character.class_def.starting_move_type()
+				check(grid.terrain_at(spawn.cell).cost_for(move_type) > 0, "%s can stand at %s" % [spawn.character.class_def.id, spawn.cell])

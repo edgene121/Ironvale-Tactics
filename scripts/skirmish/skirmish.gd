@@ -428,7 +428,14 @@ func _waves(turns: int) -> Array:
 		var count := 1 + party_size() / 3
 		for i in count:
 			var id: String = _cheapest(data.skirmish_rules.troops) if i == 0 else _random_troop()
-			var cell := edge[_squad_rng.randi_range(0, edge.size() - 1)]
+			# A rider cannot come in through the marsh, though others can.
+			var move_type: String = data.classes[id].starting_move_type()
+			var room := edge.filter(func(spot: Vector2i) -> bool:
+				return data.terrain[layout.rows[spot.y][spot.x]].cost_for(move_type) > 0
+			)
+			if room.is_empty():
+				continue
+			var cell: Vector2i = room[_squad_rng.randi_range(0, room.size() - 1)]
 			spawns.append({"class": id, "level": level(), "at": [cell.x, cell.y]})
 		result.append({"turn": turn, "enemies": spawns})
 	return result
