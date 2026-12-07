@@ -60,6 +60,57 @@ func paint_terrain(cell: Vector2i, symbol: String) -> void:
 	rows[cell.y] = row
 
 
+## Paints `symbol` over `cell` and every cell joined to it, side by side, that
+## had the same ground. Returns how many cells changed.
+func fill_terrain(cell: Vector2i, symbol: String) -> int:
+	if not contains(cell) or terrain_at(cell) == symbol:
+		return 0
+	var before := terrain_at(cell)
+	var waiting: Array[Vector2i] = [cell]
+	var changed := 0
+	while not waiting.is_empty():
+		var next: Vector2i = waiting.pop_back()
+		if not contains(next) or terrain_at(next) != before:
+			continue
+		paint_terrain(next, symbol)
+		changed += 1
+		for step: Vector2i in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+			waiting.append(next + step)
+	return changed
+
+
+## Makes the right half of the map the left half seen in a mirror: ground and
+## objects are copied across, and the heroes' zone on the left becomes the
+## foes' zone on the right. A middle column is kept as it is.
+func mirror() -> void:
+	var width := size().x
+	@warning_ignore("integer_division")
+	var half := width / 2
+	for y in rows.size():
+		var row := rows[y]
+		for x in half:
+			row[width - 1 - x] = row[x]
+		rows[y] = row
+	var reflect := func(cell: Vector2i) -> Vector2i: return Vector2i(width - 1 - cell.x, cell.y)
+	var left_half := func(cell: Vector2i) -> bool: return cell.x < half
+	var kept_left: Array[Dictionary] = []
+	for entry in objects:
+		if left_half.call(Vector2i(entry["at"][0], entry["at"][1])):
+			kept_left.append(entry)
+	objects = kept_left.duplicate(true)
+	for entry in kept_left:
+		var copy: Dictionary = entry.duplicate(true)
+		var at: Vector2i = reflect.call(Vector2i(entry["at"][0], entry["at"][1]))
+		copy["at"] = [at.x, at.y]
+		if copy.has("team"):
+			copy["team"] = TEAMS[1 - TEAMS.find(copy["team"])]
+		objects.append(copy)
+	var heroes: Array[Vector2i] = []
+	heroes.assign(player_zone.filter(left_half))
+	player_zone = heroes
+	enemy_zone.assign(heroes.map(reflect))
+
+
 ## Adds `cell` to the zone of `team` (0 heroes, 1 foes), taking it out of the
 ## other zone.
 func paint_zone(cell: Vector2i, team: int) -> void:

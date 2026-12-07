@@ -170,3 +170,56 @@ func test_a_small_zone_fields_fewer_heroes() -> void:
 	var plan := Skirmish.new(data, "few", data.skirmish_rules.difficulty("normal"), company, false, map)
 	equal(plan.party_size(), 2, "two cells, two heroes")
 	equal(plan.mission.deployment.size(), 2, "both placed")
+
+
+func test_filling_paints_a_whole_patch() -> void:
+	var map := ready_map()
+	map.paint_terrain(Vector2i(2, 0), "f")
+	map.paint_terrain(Vector2i(3, 0), "f")
+	map.paint_terrain(Vector2i(2, 1), "f")
+	equal(map.fill_terrain(Vector2i(2, 0), "~"), 3, "the joined forest")
+	equal(map.terrain_at(Vector2i(2, 1)), "~", "all of it")
+	equal(map.terrain_at(Vector2i(4, 0)), ".", "and nothing else")
+	equal(map.fill_terrain(Vector2i(2, 0), "~"), 0, "the same ground changes nothing")
+	var open := map.fill_terrain(Vector2i(0, 0), "h")
+	equal(open, 12 * 8 - 7 - 3, "the open ground on both sides of the gap")
+	equal(map.terrain_at(Vector2i(6, 3)), "h", "through the gap")
+	equal(map.fill_terrain(Vector2i(-1, 0), "h"), 0, "nothing off the map")
+
+
+func test_mirroring_makes_a_fair_map() -> void:
+	var map := ready_map()
+	map.paint_terrain(Vector2i(2, 1), "f")
+	map.place_object(Vector2i(3, 2), "trap")
+	map.place_object(Vector2i(9, 6), "ballista")
+	map.mirror()
+	equal(map.terrain_at(Vector2i(9, 1)), "f", "ground copied across")
+	equal(map.terrain_at(Vector2i(6, 3)), ".", "a middle column is the right half's own")
+	check(map.object_at(Vector2i(9, 6)).is_empty(), "what stood on the right is replaced")
+	equal(map.object_at(Vector2i(7, 4))["type"], "chest", "the chest mirrored")
+	equal(map.object_at(Vector2i(8, 2))["team"], "player", "a mirrored trap is laid against the other side")
+	equal(map.object_at(Vector2i(3, 2))["team"], "enemy", "the original kept")
+	equal(map.enemy_zone.size(), map.player_zone.size(), "as many starting cells each")
+	check(map.enemy_zone.has(Vector2i(10, 2)) and map.enemy_zone.has(Vector2i(11, 5)), "opposite the heroes")
+	equal(map.problems(data.terrain), [] as Array[String], "and still ready")
+
+
+func test_edits_are_undone_and_redone() -> void:
+	var EditHistory := preload("res://scripts/skirmish/edit_history.gd")
+	var history := EditHistory.new()
+	check(not history.can_undo() and history.undo("now") == null, "nothing to undo")
+	history.record("a")
+	history.record("b")
+	equal(history.undo("c"), "b", "the last change taken back")
+	check(history.can_redo(), "and can be redone")
+	equal(history.redo("b"), "c", "redone")
+	history.undo("c")
+	history.record("d")
+	check(not history.can_redo(), "a new change forgets what was taken back")
+	for i in EditHistory.LIMIT + 5:
+		history.record(i)
+	var undone := 0
+	while history.can_undo():
+		history.undo(null)
+		undone += 1
+	equal(undone, EditHistory.LIMIT, "only so many are kept")

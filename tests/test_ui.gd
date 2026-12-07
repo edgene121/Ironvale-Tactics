@@ -929,3 +929,31 @@ func test_a_won_mission_is_fought_again_from_the_war_table() -> void:
 	await press("War table")
 	check(main.screen is WarTableScreen, "back to the war table")
 	equal(main.session.campaign.progress, 1, "the campaign has not moved on")
+
+
+func test_the_editor_fills_mirrors_and_undoes() -> void:
+	await launch()
+	await press("Skirmish")
+	await press("Map editor")
+	var editor: Variant = main.screen
+	await press("Forest")
+	await press("Fill: off")
+	await mouse(Vector2i(3, 3))
+	equal(editor.map.terrain_at(Vector2i(11, 8)), "f", "the whole open field filled")
+	await press("Undo")
+	equal(editor.map.terrain_at(Vector2i(3, 3)), ".", "taken back")
+	var redo := InputEventKey.new()
+	redo.keycode = KEY_Y
+	redo.ctrl_pressed = true
+	redo.pressed = true
+	tree.root.push_input(redo, true)
+	await settle()
+	equal(editor.map.terrain_at(Vector2i(3, 3)), "f", "Ctrl+Y puts it back")
+	await press("Fill: on")
+	await press("Wall")
+	await mouse(Vector2i(1, 1))
+	await press("Heroes start")
+	await mouse(Vector2i(0, 4))
+	await press("Mirror")
+	equal(editor.map.terrain_at(Vector2i(10, 1)), "#", "the wall mirrored")
+	check(editor.map.enemy_zone.has(Vector2i(11, 4)), "and the starting cells")

@@ -5,6 +5,7 @@ extends "res://scripts/ui/screen.gd"
 
 const Battle := preload("res://scripts/battle.gd")
 const CustomMap := preload("res://scripts/skirmish/custom_map.gd")
+const EditHistory := preload("res://scripts/skirmish/edit_history.gd")
 const Grid := preload("res://scripts/battle_grid.gd")
 
 const PALETTE_WIDTH := 200
@@ -17,6 +18,9 @@ var map: CustomMap
 ## What a click paints: "terrain", "object", "zone" or "erase", and which one.
 var brush_kind := "terrain"
 var brush_value: Variant = "."
+## Ground paints the whole patch of the same ground it is put on.
+var fill_mode := false
+var history := EditHistory.new()
 var board: BoardView
 var name_edit: LineEdit
 var width_box: SpinBox
@@ -67,6 +71,9 @@ func _ready() -> void:
 	var actions := UiKit.row()
 	UiKit.add_all(actions, [
 		UiKit.button("Save", save_map),
+		UiKit.button("Undo", undo, "Ctrl+Z"),
+		UiKit.button("Redo", redo, "Ctrl+Y"),
+		UiKit.button("Mirror", mirror_map, "Copy the left half onto the right, with the foes starting opposite the heroes"),
 		UiKit.button("Copy as text", copy_text),
 		UiKit.button("Paste text", open_paste),
 		UiKit.button("New map", func() -> void: go("editor")),
@@ -86,21 +93,83 @@ func choose_brush(kind: String, value: Variant) -> void:
 
 ## Applies the brush to `cell`.
 func paint(cell: Vector2i) -> void:
-	match brush_kind:
-		"terrain":
-			map.paint_terrain(cell, brush_value)
-		"object":
-			map.place_object(cell, brush_value)
-		"zone":
-			map.paint_zone(cell, brush_value)
-		"erase":
-			map.erase(cell)
-	refresh()
+	_change(func() -> void:
+		match brush_kind:
+			"terrain":
+				if fill_mode:
+					map.fill_terrain(cell, brush_value)
+				else:
+					map.paint_terrain(cell, brush_value)
+			"object":
+				map.place_object(cell, brush_value)
+			"zone":
+				map.paint_zone(cell, brush_value)
+			"erase":
+				map.erase(cell)
+	)
 
 
 func resize_map() -> void:
-	map.resize(int(width_box.value), int(height_box.value), _ground())
+	_change(func() -> void: map.resize(int(width_box.value), int(height_box.value), _ground()))
+
+
+func mirror_map() -> void:
+	_change(map.mirror)
+
+
+func toggle_fill() -> void:
+	fill_mode = not fill_mode
+	_build_palette()
+
+
+## Makes a change through `edit`, remembering the map as it was for undo.
+func _change(edit: Callable) -> void:
+	var before := map.to_dict()
+	edit.call()
+	if map.to_dict() != before:
+		history.record(before)
 	refresh()
+
+
+func undo() -> void:
+	_restore(history.undo(map.to_dict()))
+
+
+func redo() -> void:
+	_restore(history.redo(map.to_dict()))
+
+
+## Puts back a map kept by the history, if there is one.
+func _restore(state: Variant) -> void:
+	if state == null:
+		return
+	var errors: Array[String] = []
+	var restored: CustomMap = CustomMap.from_dict(state, errors)
+	if restored != null:
+		_show_map(restored)
+
+
+## Edits `shown` from now on.
+func _show_map(shown: CustomMap) -> void:
+	map = shown
+	name_edit.text = map.name
+	width_box.value = map.size().x
+	height_box.value = map.size().y
+	refresh()
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if modal == null and event.is_pressed() and event.is_command_or_control_pressed():
+		match event.keycode:
+			KEY_Z:
+				undo()
+				get_viewport().set_input_as_handled()
+				return
+			KEY_Y:
+				redo()
+				get_viewport().set_input_as_handled()
+				return
+	super(event)
 
 
 ## Saves the map, once nothing stops it from being fought on.
@@ -141,11 +210,8 @@ func paste(text: String) -> bool:
 		notify("Could not open", "\n".join(errors))
 		return false
 	close_dialog()
-	map = pasted
-	name_edit.text = map.name
-	width_box.value = map.size().x
-	height_box.value = map.size().y
-	refresh()
+	history.record(map.to_dict())
+	_show_map(pasted)
 	return true
 
 
@@ -184,6 +250,8 @@ func _build_palette() -> void:
 	var terrain := session.data.terrain
 	for symbol: String in terrain:
 		_palette.add_child(_brush_button(terrain[symbol].name, "terrain", symbol))
+	_palette.add_child(UiKit.button("Fill: %s" % ("on" if fill_mode else "off"), toggle_fill,
+		"Ground fills the whole patch it is put on"))
 	if session.data.object_rules != null:
 		_palette.add_child(UiKit.label("Objects", UiKit.ACCENT))
 		for kind in CustomMap.KINDS:
