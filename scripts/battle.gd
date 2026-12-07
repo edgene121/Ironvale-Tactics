@@ -542,7 +542,9 @@ func _report(actor: Unit, outcome: Actions.Outcome) -> void:
 	if outcome.sp > 0:
 		unit_affected.emit(target.cell, "sp", "+%d SP" % outcome.sp)
 		message.emit("%s recovers %d SP" % [target.name, outcome.sp])
-	if outcome.pushed:
+	if outcome.swapper != null:
+		message.emit("%s and %s trade places" % [actor.name, target.name])
+	elif outcome.pushed:
 		message.emit("%s is driven back" % target.name)
 	for status in outcome.cleansed:
 		message.emit("%s is no longer %s" % [target.name, status.name.to_lower()])

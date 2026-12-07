@@ -74,6 +74,8 @@ static func effect(entry: Defs.EffectDef) -> String:
 			return "%s for %d turn(s): %s" % [entry.status.name, entry.duration, entry.status.description]
 		"cleanse":
 			return "Cures ailments"
+		"swap":
+			return "Trades places with the target"
 		"summon":
 			return "Calls up a %s (at most %d at once)" % [entry.summoned.name.to_lower() if entry.summoned else entry.summon_id, entry.limit]
 	return entry.kind
@@ -200,7 +202,9 @@ static func outcome(result: Actions.Outcome) -> String:
 		parts.append("heals %d" % result.heal)
 	if result.sp > 0:
 		parts.append("+%d SP" % result.sp)
-	if result.pushed:
+	if result.swapper != null:
+		parts.append("trades places")
+	elif result.pushed:
 		parts.append("pushed")
 	for status in result.cleansed:
 		parts.append("cures " + status.name.to_lower())

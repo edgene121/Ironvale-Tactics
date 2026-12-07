@@ -12,7 +12,9 @@ const UNIT_MOVE_TYPES: Array[String] = ["foot", "beast", "mounted", FLYING]
 const SCHOOLS: Array[String] = ["physical", "magical"]
 const TARGETS: Array[String] = ["enemy", "ally", "self", "cell"]
 const AFFECTS: Array[String] = ["enemies", "allies", "all"]
-const EFFECTS: Array[String] = ["damage", "heal", "restore_sp", "push", "status", "cleanse", "summon", "ignite"]
+const EFFECTS: Array[String] = [
+	"damage", "heal", "restore_sp", "push", "status", "cleanse", "summon", "ignite", "swap",
+]
 ## Decorations the board knows how to draw over a terrain colour.
 const PATTERNS: Array[String] = ["", "trees", "mound", "bricks", "waves", "reeds", "cross", "grass", "stakes", "stones", "gate", "planks", "ladder"]
 const MODIFIABLE: Array[String] = ["attack", "magic", "defense", "resistance", "movement"]
@@ -301,8 +303,9 @@ class ActionDef:
 			effects.append(EffectDef.new(entry, statuses))
 		if effects.is_empty():
 			reader.error("an action needs at least one effect")
-		if radius > 0 and effects.any(func(effect: EffectDef) -> bool: return effect.kind == "push"):
-			reader.error("only single-target actions can push")
+		var moves_target := func(effect: EffectDef) -> bool: return effect.kind == "push" or effect.kind == "swap"
+		if (radius > 0 or target == "cell" or target == "self") and effects.any(moves_target):
+			reader.error("only actions aimed at one unit can push or swap")
 		if summon_effect() != null and (effects.size() > 1 or target != "cell" or radius > 0):
 			reader.error("a summoning targets one cell and does nothing else")
 		reader.finish()

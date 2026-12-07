@@ -30,6 +30,9 @@ class Outcome:
 	var kills := false
 	## Health the actor takes from this unit by draining it.
 	var drained := 0
+	## The actor, when the two trade places, and the cell it takes.
+	var swapper: Unit
+	var swapped_to: Vector2i
 
 	func _init(target: Unit, position: Vector2i) -> void:
 		unit = target
@@ -131,6 +134,8 @@ static func apply(battle: Battle, outcomes: Array[Outcome]) -> void:
 		unit.restore_sp(outcome.sp)
 		if outcome.pushed:
 			unit.cell = outcome.cell
+		if outcome.swapper != null:
+			outcome.swapper.cell = outcome.swapped_to
 
 
 static func _resolve(
@@ -156,6 +161,8 @@ static func _resolve(
 			var landing := _push_destination(battle, actor, origin, outcome, effect.distance)
 			outcome.pushed = landing != outcome.cell
 			outcome.cell = landing
+		"swap":
+			_swap(battle, actor, origin, outcome)
 		"status":
 			outcome.inflicted.append(effect)
 		"cleanse":
@@ -207,6 +214,20 @@ static func structure_damage(actor: Unit, action: Defs.ActionDef) -> int:
 
 static func ignites(action: Defs.ActionDef) -> bool:
 	return action.effects.any(func(effect: Defs.EffectDef) -> bool: return effect.kind == "ignite")
+
+## The actor at `origin` and the target trade places, when each can stand
+## where the other stood and the target is free to move.
+static func _swap(battle: Battle, actor: Unit, origin: Vector2i, outcome: Outcome) -> void:
+	var unit := outcome.unit
+	if unit == actor or unit.is_prevented("move") or outcome.pushed:
+		return
+	if not battle.grid.is_passable(origin, unit.move_type) or not battle.grid.is_passable(outcome.cell, actor.move_type):
+		return
+	outcome.swapper = actor
+	outcome.swapped_to = outcome.cell
+	outcome.cell = origin
+	outcome.pushed = true
+
 
 ## Slides the target directly away from `origin` until something stops it.
 static func _push_destination(

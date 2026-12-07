@@ -16,6 +16,8 @@ const SP_WEIGHT := 0.8
 const PUSH_WEIGHT := 2.0
 ## Worth of each bond rank a push takes away from the victim.
 const BOND_BREAK_WEIGHT := 2.5
+## Worth of each point of expected harm a swap moves from one unit to another.
+const SWAP_WEIGHT := 0.8
 ## How much a summoned unit is worth per point of its health and attack.
 const SUMMON_HEALTH_WEIGHT := 0.5
 const SUMMON_ATTACK_WEIGHT := 1.0
@@ -43,7 +45,10 @@ static func score(
 		var help := _help(outcome)
 		if not outcome.kills:
 			effect += _status_swing(battle, outcome, friendly, threat)
-			effect += _push_value(battle, outcome) * (-1.0 if friendly else 1.0)
+			if outcome.swapper != null:
+				effect += _swap_value(battle, actor, outcome, threat)
+			else:
+				effect += _push_value(battle, outcome) * (-1.0 if friendly else 1.0)
 		total += effect + (help if friendly else -help)
 		if not friendly:
 			total += mini(outcome.drained, actor.max_hp - actor.hp)
@@ -145,6 +150,18 @@ static func _fire_value(
 		if standing != null and standing != actor and battle.field.can_burn(cell):
 			value += Field.FIRE_DAMAGE * FIRE_WEIGHT * (-1.0 if standing.team == actor.team else 1.0)
 	return value
+
+## Trading places with a friend is worth the harm it is spared and the harm
+## the actor takes on in its stead; with a foe, the reverse, plus a little for
+## breaking up where it stood.
+static func _swap_value(battle: Battle, actor: Unit, outcome: Actions.Outcome, threat: ThreatMap) -> float:
+	var unit := outcome.unit
+	if unit.team != actor.team:
+		return _push_value(battle, outcome)
+	var spared := threat.expected_damage(unit, unit.cell) - threat.expected_damage(unit, outcome.cell)
+	var taken := threat.expected_damage(actor, outcome.swapped_to) - threat.expected_damage(actor, outcome.cell)
+	return (spared - taken) * SWAP_WEIGHT
+
 
 static func _push_value(battle: Battle, outcome: Actions.Outcome) -> float:
 	if not outcome.pushed:

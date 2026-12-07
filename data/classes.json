@@ -27,7 +27,7 @@
 		"weapons": ["dagger", "sword"], "armour": ["light"],
 		"equipment": {"weapon": "knife", "armor": "leather_vest"},
 		"priority": 100, "caution": 55,
-		"skills": {"finishing_blow": 1, "venom_blade": 2, "crippling_cut": 4}
+		"skills": {"finishing_blow": 1, "venom_blade": 2, "shadow_swap": 3, "crippling_cut": 4}
 	},
 	"cleric": {
 		"name": "Cleric", "glyph": "Cl",

@@ -39,6 +39,11 @@
 		"cost": 3, "target": "enemy", "range": "weapon",
 		"effects": [{"type": "damage", "school": "physical", "power": 90}, {"type": "status", "status": "poison"}]
 	},
+	"shadow_swap": {
+		"name": "Shadow Swap", "description": "Slip into a friend's place and pull them out of harm's way.",
+		"cost": 2, "target": "ally", "range": [1, 3],
+		"effects": [{"type": "swap"}]
+	},
 	"crippling_cut": {
 		"name": "Crippling Cut", "description": "Slash the sword arm.",
 		"cost": 4, "target": "enemy", "range": "weapon",
